@@ -1,4 +1,4 @@
-# Roomtone — specification (v0.9.6)
+# Roomtone — specification (v0.9.7)
 
 Project home: <https://github.com/ChrispyGee/Roomtone>
 
