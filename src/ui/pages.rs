@@ -2819,9 +2819,9 @@ impl App {
             ui.add_space(6.0);
             ui.label(RichText::new(t!("What's new in this version")).color(TEXT()).strong());
             for line in [
-                t!("A small player from the Mac menu bar and the Windows notification area (experimental)"),
-                t!("The Mac download is now signed and notarised by Apple"),
-                t!("Roomtone is now in the Microsoft Store (Windows)"),
+                t!("Search by year, in the search page and in lists (and an experimental year look-up)"),
+                t!("Scan another network for speakers (IoT or guest networks)"),
+                t!("More music services, about 100 in all, including radio services that need no sign-in"),
             ] {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("•").color(ACCENT()));

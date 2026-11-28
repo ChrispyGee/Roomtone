@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.9.7] — 2026-11-28
+
+Search by year, scanning another network for speakers, and about a hundred more music services.
+
 ### Added
 - **More services.** Settings › Services now lists every other music service your speakers offer (about 100: BBC Sounds, Audible, TuneIn, Pocket Casts, Plex, Libby, Mixcloud, Bandcamp and many radio services), says how each signs in, and connects them like the eight we had. Services with no sign-in (TuneIn, NTS, Hype Machine and other radio services) work at once. Connected ones appear in Music Library and Search. Some services may refuse apps other than the speaker maker's; *Check* tells you.
 - **Scan another network.** For speakers on a separate IoT or guest network that the search can't hear: Settings › Speakers (and the *Can't find your speakers?* window) has a range box (`192.168.20.0/24`); Roomtone tries every address for a speaker, shows progress and adds the ones that answer. The assistant gets a `scan_network` tool (68 tools in all). Only home-network addresses, at most 1,024.
