@@ -1,5 +1,5 @@
-# Build output
-/target/
+# Build output, and the scratch folders tests write under core/target
+target/
 
 # Screenshots taken while developing (they can show your own rooms and network)
 /shots/
