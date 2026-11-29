@@ -202,6 +202,9 @@ fn main() {
     let quiet = shot.is_some();
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("Roomtone")
+        // The window class (X11) / app id (Wayland). It must match the launcher's file name
+        // (roomtone.desktop) and StartupWMClass, so a Linux desktop shows the app's icon on the dock.
+        .with_app_id("roomtone")
         .with_inner_size([1320.0, 840.0])
         .with_min_inner_size([1040.0, 660.0])
         .with_icon(eframe::egui::IconData { rgba: brand::icon_rgba(256), width: 256, height: 256 });

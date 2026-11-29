@@ -9,6 +9,12 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: "Which platform to build by hand: all, or just linux, macos or windows (to try one installer quickly)"
+        type: choice
+        default: all
+        options: [all, linux, macos, windows]
 
 permissions:
   contents: read
@@ -22,11 +28,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # A tag builds all three; a by-hand run can build just one.
       matrix:
-        include:
-          - { name: macos-arm64, os: macos-latest, exe: roomtone, archive: tar.gz }
-          - { name: windows-x64, os: windows-latest, exe: roomtone.exe, archive: zip }
-          - { name: linux-x64, os: ubuntu-latest, exe: roomtone, archive: tar.gz }
+        include: ${{ fromJSON(inputs.platform == 'linux' && '[{"name":"linux-x64","os":"ubuntu-latest","exe":"roomtone","archive":"tar.gz"}]' || inputs.platform == 'macos' && '[{"name":"macos-arm64","os":"macos-latest","exe":"roomtone","archive":"tar.gz"}]' || inputs.platform == 'windows' && '[{"name":"windows-x64","os":"windows-latest","exe":"roomtone.exe","archive":"zip"}]' || '[{"name":"macos-arm64","os":"macos-latest","exe":"roomtone","archive":"tar.gz"},{"name":"windows-x64","os":"windows-latest","exe":"roomtone.exe","archive":"zip"},{"name":"linux-x64","os":"ubuntu-latest","exe":"roomtone","archive":"tar.gz"}]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -121,12 +125,15 @@ jobs:
       - name: Installers (Linux .deb and .rpm)
         if: runner.os == 'Linux'
         run: |
-          target/release/roomtone --write-icon dist/roomtone.png 512
+          for n in 48 128 256 512; do
+            target/release/roomtone --write-icon "dist/roomtone-$n.png" "$n"
+          done
+          cp dist/roomtone-512.png dist/roomtone.png
           cargo install cargo-deb --version 3.8.0 --locked
           cargo install cargo-generate-rpm --version 0.21.1 --locked
           cargo deb --no-build --output "dist/roomtone-v${VERSION}-linux-x64.deb"
           cargo generate-rpm --output "dist/roomtone-v${VERSION}-linux-x64.rpm"
-          rm dist/roomtone.png
+          rm dist/roomtone.png dist/roomtone-*.png
 
       - uses: actions/upload-artifact@v7
         with:
