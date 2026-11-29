@@ -6,5 +6,6 @@ Comment=Control S1 and S2 wireless speakers on your home network
 Exec=roomtone
 Icon=roomtone
 Terminal=false
+StartupWMClass=roomtone
 Categories=AudioVideo;Audio;Player;
 Keywords=speakers;music;upnp;

@@ -70,6 +70,9 @@ extended-description = "Control S1 and S2 wireless speaker systems on your home 
 assets = [
   ["target/release/roomtone", "usr/bin/", "755"],
   ["packaging/linux/roomtone.desktop", "usr/share/applications/", "644"],
+  ["dist/roomtone-48.png", "usr/share/icons/hicolor/48x48/apps/roomtone.png", "644"],
+  ["dist/roomtone-128.png", "usr/share/icons/hicolor/128x128/apps/roomtone.png", "644"],
+  ["dist/roomtone-256.png", "usr/share/icons/hicolor/256x256/apps/roomtone.png", "644"],
   ["dist/roomtone.png", "usr/share/icons/hicolor/512x512/apps/roomtone.png", "644"],
   ["README.md", "usr/share/doc/roomtone/", "644"],
   ["LICENSE-MIT", "usr/share/doc/roomtone/", "644"],
@@ -84,6 +87,9 @@ group = "Applications/Multimedia"
 assets = [
   { source = "target/release/roomtone", dest = "/usr/bin/roomtone", mode = "755" },
   { source = "packaging/linux/roomtone.desktop", dest = "/usr/share/applications/roomtone.desktop", mode = "644" },
+  { source = "dist/roomtone-48.png", dest = "/usr/share/icons/hicolor/48x48/apps/roomtone.png", mode = "644" },
+  { source = "dist/roomtone-128.png", dest = "/usr/share/icons/hicolor/128x128/apps/roomtone.png", mode = "644" },
+  { source = "dist/roomtone-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/roomtone.png", mode = "644" },
   { source = "dist/roomtone.png", dest = "/usr/share/icons/hicolor/512x512/apps/roomtone.png", mode = "644" },
   { source = "README.md", dest = "/usr/share/doc/roomtone/README.md", mode = "644", doc = true },
   { source = "LICENSE-MIT", dest = "/usr/share/doc/roomtone/LICENSE-MIT", mode = "644", doc = true },
