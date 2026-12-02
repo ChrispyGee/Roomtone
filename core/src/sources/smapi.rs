@@ -293,6 +293,13 @@ pub fn browse(acc: &Account, id: &str) -> Result<Vec<Item>, String> {
             break;
         }
     }
+    // A radio service with no home page (BBC Sounds) still lists its stations when searched in
+    // its "stations" category, whatever the words: use that as its first page.
+    if out.is_empty() && id == "root" && categories(acc).iter().any(|c| c == "stations") {
+        if let Ok(text) = call(acc, "search", &[("id", "stations"), ("term", "a"), ("index", "0"), ("count", "100")]) {
+            out = items_from(acc, &text);
+        }
+    }
     Ok(out)
 }
 
