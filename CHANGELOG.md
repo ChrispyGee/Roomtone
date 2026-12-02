@@ -5,6 +5,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Added
+- **Search one music service.** The assistant's `search` tool takes an optional `service` (for example Spotify) to look only in that connected service; the phone apps use it for *Search in*.
 - **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
 
 ### Fixed

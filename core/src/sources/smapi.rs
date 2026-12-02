@@ -358,7 +358,7 @@ pub fn search(acc: &Account, term: &str) -> Result<Vec<Item>, String> {
     let mut out = vec![];
     let mut last_err = None;
     for cat in categories(acc).iter().take(6) {
-        match call(acc, "search", &[("id", cat), ("term", term), ("index", "0"), ("count", "25")]) {
+        match call(acc, "search", &[("id", cat), ("term", term), ("index", "0"), ("count", "15")]) {
             Ok(text) => out.extend(items_from(acc, &text)),
             Err(e) => last_err = Some(e),
         }
