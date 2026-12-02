@@ -318,6 +318,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `scan_network` | Try every address of a network range (`192.168.20.0/24`, `192.168.20`, `192.168.20.10-50`; home-network addresses only, at most 1,024) for speakers on another network, and add what answers; says what was found, and gives `found` (addresses), `tried`, `total` and `finished` as data |
 | `keep_in_step` | Preview (default) or `apply` copying favorites, playlists and alarms between systems, one way (`from` S1 or S2) or both; only adds. Applying is in *Saved items* |
 | `save_group`, `delete_saved_group` | Named groups for `use_saved_group` (rooms of one system) |
+| `connect_service`, `service_sign_in`, `disconnect_service` | Sign in to a streaming service the system offers: `connect_service` starts it and returns the service's web address and code; `service_sign_in` reports waiting, connected or failed (or cancels); `disconnect_service` signs Roomtone out (the speakers' own sign-in is untouched). The phone apps use these |
 | `list_services` *(read)*, `check_service` *(read)* | Each service's state; an end-to-end check of a connected one without playing anything |
 | `find_speakers` *(read)* | Search the network again |
 | `add_station`, `remove_station` | My stations |
@@ -455,7 +456,7 @@ Quick checks that a change hasn't broken behaviour. Each needs no real speakers 
 
 1. `cargo test` passes: 103 unit tests, including that every phrase is translated and placeholders are kept.
 2. `roomtone --screenshot shots/x.png` saves a non-blank picture of the demo system within a few seconds.
-3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 65 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 68 with every switch on) and 22 when look-only.
+3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 68 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 71 with every switch on) and 22 when look-only.
 4. With the link off, `tools/call` answers error −32001.
 5. Over HTTP, a request without the key gets 401, one with `Origin: https://example.com` gets 403, and `--mcp-off` closes the port within ~2 s.
 6. In the demo: `play_along` from "Living Room" to "Office", then `playback next` on Living Room, changes Office's track too.

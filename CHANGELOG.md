@@ -4,7 +4,11 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
+
 ### Fixed
+- **Search no longer hides a connected music service.** Results were filled source by source, so a source with many hits (the free archive) used up the whole result limit before a connected service like Spotify was reached. Sources now take turns.
 - **Linux: the dock and taskbar now show Roomtone's icon.** The window didn't name itself, so a desktop such as Ubuntu's couldn't match the running window to its launcher and showed a generic icon. The window is now called `roomtone` (and the launcher says so), and the `.deb` and `.rpm` install the icon at 48, 128, 256 and 512 pixels instead of only 512. Reported in issue 177; the fix needs trying on a real Ubuntu desktop.
 
 ## [0.9.7] — 2026-11-28
