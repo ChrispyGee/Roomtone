@@ -102,6 +102,8 @@ pub struct App {
     search_sources: std::collections::HashSet<String>,
     search_types: std::collections::HashSet<String>,
     search_sort: usize,
+    /// Which part of a streaming artist's page is shown: all, top tracks, albums or radio.
+    artist_tab: usize,
     search_genre: Option<String>,
     /// What was typed in the year box: 1985, 1980s, 1985-89.
     search_year: String,
@@ -271,6 +273,7 @@ impl App {
             search_sources: Default::default(),
             search_types: Default::default(),
             search_sort: 0,
+            artist_tab: 0,
             search_genre: None,
             search_year: String::new(),
             scan_text: String::new(),
@@ -375,6 +378,7 @@ impl App {
     }
 
     fn open(&mut self, item: &Item) {
+        self.artist_tab = 0;
         self.stack.push(item.clone());
     }
 
