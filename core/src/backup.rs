@@ -291,7 +291,8 @@ impl Backup {
 
     /// Read a backup file's text. Gives a plain reason if it isn't one of ours.
     pub fn parse(text: &str) -> Result<Backup, String> {
-        let value: serde_json::Value = serde_json::from_str(text).map_err(|_| "this file isn't a readable backup. It may be cut short or damaged, so try making a new backup".to_string())?;
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|_| "this file isn't a readable backup. It may be cut short or damaged, so try making a new backup".to_string())?;
         let format = value.get("roomtone_backup").and_then(|v| v.as_u64()).ok_or("this isn't a Roomtone backup file")?;
         if format as u32 > FORMAT {
             return Err(format!("this backup was made by a newer Roomtone (format {format}); update Roomtone to restore it"));
