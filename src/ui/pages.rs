@@ -1274,7 +1274,7 @@ impl App {
             return;
         }
         if service_artist {
-            self.service_artist_sections(ui, s, &id, &items, artist_start.as_ref());
+            self.service_artist_sections(ui, s, &id, &top.title, &items, artist_start.as_ref());
             return;
         }
         let shown = self.filter_bar(ui, s, &id, &items);
@@ -1299,10 +1299,18 @@ impl App {
     }
 
     /// A streaming service's artist page: radio, top tracks and albums, together or one at a time.
-    fn service_artist_sections(&mut self, ui: &mut Ui, s: &AppState, id: &str, items: &[Item], top_folder: Option<&Item>) {
+    fn service_artist_sections(&mut self, ui: &mut Ui, s: &AppState, id: &str, name: &str, items: &[Item], top_folder: Option<&Item>) {
         let gid = s.selected_group.clone();
         let radio: Vec<Item> = items.iter().filter(|i| i.class.contains("audioBroadcast")).cloned().collect();
-        let albums: Vec<Item> = items.iter().filter(|i| i.class.contains("musicAlbum")).cloned().collect();
+        // Albums by the artist themselves; the rest (compilations, others' records) are where they appear.
+        let all_albums: Vec<Item> = items.iter().filter(|i| i.class.contains("musicAlbum")).cloned().collect();
+        let own: Vec<Item> = all_albums.iter().filter(|i| i.artist.eq_ignore_ascii_case(name)).cloned().collect();
+        let (albums, appears): (Vec<Item>, Vec<Item>) = if own.is_empty() {
+            (all_albums, vec![])
+        } else {
+            let rest = all_albums.into_iter().filter(|i| !i.artist.eq_ignore_ascii_case(name)).collect();
+            (own, rest)
+        };
         let tracks: Vec<Item> = match top_folder.filter(|f| f.class.contains("container") && !f.class.contains("audioBroadcast")) {
             Some(f) => match self.browse(s, &f.id) {
                 Some(Browse::Ready(v)) => v.clone(),
@@ -1313,7 +1321,7 @@ impl App {
         let more: Vec<Item> =
             items.iter().filter(|i| !i.class.contains("audioBroadcast") && !i.class.contains("musicAlbum") && top_folder.is_none_or(|f| f.id != i.id)).cloned().collect();
         ui.horizontal_wrapped(|ui| {
-            for (n, label) in [(0usize, t!("All")), (1, t!("Top tracks")), (2, t!("Albums")), (3, t!("Radio"))] {
+            for (n, label) in [(0usize, t!("All")), (1, t!("Top tracks")), (2, t!("Albums")), (4, t!("Appears on")), (3, t!("Radio"))] {
                 if filter_chip(ui, label, self.artist_tab == n).clicked() {
                     self.artist_tab = n;
                 }
@@ -1343,6 +1351,14 @@ impl App {
             self.tile_grid(ui, &shown, gid.as_deref(), id);
             if tab == 0 && albums.len() > 8 && ui.add(egui::Button::new(RichText::new(t!("See all")).size(13.0).color(ACCENT())).frame(false)).clicked() {
                 self.artist_tab = 2;
+            }
+        }
+        if (tab == 0 || tab == 4) && !appears.is_empty() {
+            section_title(ui, t!("Appears on"));
+            let shown: Vec<Item> = appears.iter().take(cap(4, tab == 0)).cloned().collect();
+            self.tile_grid(ui, &shown, gid.as_deref(), id);
+            if tab == 0 && appears.len() > 4 && ui.add(egui::Button::new(RichText::new(t!("See all")).size(13.0).color(ACCENT())).frame(false)).clicked() {
+                self.artist_tab = 4;
             }
         }
         if tab == 0 && !more.is_empty() {
