@@ -192,14 +192,20 @@ impl App {
         let open_list = view.and_then(|v| v.strip_prefix("open:")).map(|id| Item {
             id: id.to_string(),
             title: id.rsplit('/').next().unwrap_or(id).trim_start_matches("ALL:").trim_start_matches("ARTIST:").to_string(),
-            class: if id.contains("ARTIST/") || id.starts_with("ARTIST:") {
+            class: if id.contains("ARTIST/") || id.starts_with("ARTIST:") || id.contains(":artist:") {
                 "object.container.person.musicArtist".into()
             } else if id.contains("ALBUM/") {
                 "object.container.album.musicAlbum".into()
             } else {
                 "object.container".into()
             },
-            source: if id.starts_with("LOCAL:") { "local".into() } else { String::new() },
+            source: if id.starts_with("LOCAL:") {
+                "local".into()
+            } else if let Some(n) = id.strip_prefix("SVC:").and_then(|r| r.split('/').next()) {
+                format!("svc:{n}")
+            } else {
+                String::new()
+            },
             is_container: true,
             ..Default::default()
         });
