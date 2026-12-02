@@ -1129,6 +1129,19 @@ impl App {
         let hero = !top.uri.is_empty()
             || ["musicAlbum", "musicArtist", "person", "playlist"].iter().any(|c| top.class.contains(c)) && top.id.contains('/')
             || ["POD:FEED/", "LOCAL:FOLDER/", "IA:ITEM/", "ARTIST:"].iter().any(|p| top.id.starts_with(p));
+        // A streaming service's artist can't be played as a whole: start from their top tracks, or their radio.
+        let service_artist = top.source.starts_with("svc:") && (top.class.contains("musicArtist") || top.class.contains("person"));
+        let artist_start: Option<Item> = service_artist
+            .then(|| match self.browse(s, &top.id) {
+                Some(Browse::Ready(v)) => v
+                    .iter()
+                    .find(|i| i.class.contains("container") && !["musicAlbum", "audioBroadcast", "musicArtist", "playlist"].iter().any(|c| i.class.contains(c)))
+                    .or_else(|| v.iter().find(|i| i.class.contains("audioBroadcast")))
+                    .cloned(),
+                _ => None,
+            })
+            .flatten();
+        let play_item = artist_start.as_ref().unwrap_or(top);
         if hero {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(180.0, 180.0), Sense::hover());
@@ -1166,12 +1179,12 @@ impl App {
                     ui.add_space(12.0);
                     ui.horizontal_wrapped(|ui| {
                         if pill(ui, Some(Icon::Play), t!("Play"), true).clicked() {
-                            self.play(gid.as_deref(), top, PlayHow::Replace);
+                            self.play(gid.as_deref(), play_item, PlayHow::Replace);
                         }
                         if pill(ui, Some(Icon::Shuffle), t!("Shuffle"), false).clicked() {
                             if let Some(g) = gid.as_deref() {
                                 self.send(Cmd::SetPlayMode(g.to_string(), true, Repeat::Off));
-                                self.play(Some(g), top, PlayHow::Replace);
+                                self.play(Some(g), play_item, PlayHow::Replace);
                             }
                         }
                         if pill(ui, Some(Icon::Plus), t!("Add to queue"), false).clicked() {
@@ -1260,6 +1273,10 @@ impl App {
             ui.label(RichText::new(msg).color(TEXT_DIM()));
             return;
         }
+        if service_artist {
+            self.service_artist_sections(ui, s, &id, &items, artist_start.as_ref());
+            return;
+        }
         let shown = self.filter_bar(ui, s, &id, &items);
         let all_albums = shown.len() > 3 && shown.iter().all(|i| i.class.contains("musicAlbum"));
         if all_albums {
@@ -1277,6 +1294,61 @@ impl App {
                         self.send(Cmd::RemoveFolder(path));
                     }
                 });
+            }
+        }
+    }
+
+    /// A streaming service's artist page: radio, top tracks and albums, together or one at a time.
+    fn service_artist_sections(&mut self, ui: &mut Ui, s: &AppState, id: &str, items: &[Item], top_folder: Option<&Item>) {
+        let gid = s.selected_group.clone();
+        let radio: Vec<Item> = items.iter().filter(|i| i.class.contains("audioBroadcast")).cloned().collect();
+        let albums: Vec<Item> = items.iter().filter(|i| i.class.contains("musicAlbum")).cloned().collect();
+        let tracks: Vec<Item> = match top_folder.filter(|f| f.class.contains("container") && !f.class.contains("audioBroadcast")) {
+            Some(f) => match self.browse(s, &f.id) {
+                Some(Browse::Ready(v)) => v.clone(),
+                _ => vec![],
+            },
+            None => vec![],
+        };
+        let more: Vec<Item> =
+            items.iter().filter(|i| !i.class.contains("audioBroadcast") && !i.class.contains("musicAlbum") && top_folder.is_none_or(|f| f.id != i.id)).cloned().collect();
+        ui.horizontal_wrapped(|ui| {
+            for (n, label) in [(0usize, t!("All")), (1, t!("Top tracks")), (2, t!("Albums")), (3, t!("Radio"))] {
+                if filter_chip(ui, label, self.artist_tab == n).clicked() {
+                    self.artist_tab = n;
+                }
+            }
+        });
+        ui.add_space(8.0);
+        let tab = self.artist_tab;
+        let cap = |n: usize, all: bool| if all { n } else { usize::MAX };
+        if (tab == 0 || tab == 3) && !radio.is_empty() {
+            section_title(ui, t!("Radio"));
+            for (i, it) in radio.iter().take(cap(1, tab == 0)).enumerate() {
+                self.row(ui, it, gid.as_deref(), (id, 10_000 + i), None);
+            }
+        }
+        if (tab == 0 || tab == 1) && !tracks.is_empty() {
+            section_title(ui, t!("Top tracks"));
+            for (i, it) in tracks.iter().take(cap(5, tab == 0)).enumerate() {
+                self.row(ui, it, gid.as_deref(), (id, 20_000 + i), Some(i + 1));
+            }
+            if tab == 0 && tracks.len() > 5 && ui.add(egui::Button::new(RichText::new(t!("See all")).size(13.0).color(ACCENT())).frame(false)).clicked() {
+                self.artist_tab = 1;
+            }
+        }
+        if (tab == 0 || tab == 2) && !albums.is_empty() {
+            section_title(ui, t!("Albums"));
+            let shown: Vec<Item> = albums.iter().take(cap(8, tab == 0)).cloned().collect();
+            self.tile_grid(ui, &shown, gid.as_deref(), id);
+            if tab == 0 && albums.len() > 8 && ui.add(egui::Button::new(RichText::new(t!("See all")).size(13.0).color(ACCENT())).frame(false)).clicked() {
+                self.artist_tab = 2;
+            }
+        }
+        if tab == 0 && !more.is_empty() {
+            section_title(ui, t!("More"));
+            for (i, it) in more.iter().take(10).enumerate() {
+                self.row(ui, it, gid.as_deref(), (id, 30_000 + i), None);
             }
         }
     }
