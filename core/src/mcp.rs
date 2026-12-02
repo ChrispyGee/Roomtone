@@ -512,6 +512,10 @@ impl Mcp {
             "title": it.title,
             "detail": it.subtitle(),
             "kind": kind_label(&it.class),
+            "type": crate::model::kind_type(&it.class),
+            "artist": it.artist,
+            "album": it.album,
+            "year": it.year,
             "browsable": it.is_container,
             "art": it.art,
         })).collect::<Vec<_>>()}));
@@ -1618,7 +1622,7 @@ mod unit {
         let items = fav["structuredContent"]["items"].as_array().expect("favorites as data");
         assert!(!items.is_empty());
         assert_eq!(items[0]["ref"], "fav1");
-        assert!(items[0]["title"].as_str().is_some() && items[0]["kind"].as_str().is_some() && items[0]["browsable"].is_boolean());
+        assert!(items[0]["title"].as_str().is_some() && items[0]["kind"].as_str().is_some() && items[0]["type"].as_str().is_some() && items[0]["browsable"].is_boolean());
         let text = fav["content"][0]["text"].as_str().unwrap();
         assert!(text.starts_with("[fav1] "), "the sentences are still there: {text}");
         // What was listed can be played by the ref it carries.

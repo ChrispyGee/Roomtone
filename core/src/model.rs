@@ -624,6 +624,27 @@ pub fn kind_label(class: &str) -> &'static str {
     }
 }
 
+/// Stable, untranslated kind of an item (for apps that group or style results).
+pub fn kind_type(class: &str) -> &'static str {
+    if class.contains("musicTrack") {
+        "track"
+    } else if class.contains("musicAlbum") {
+        "album"
+    } else if class.contains("musicArtist") || class.contains("person") {
+        "artist"
+    } else if class.contains("playlist") {
+        "playlist"
+    } else if class.contains("audioBroadcast") {
+        "station"
+    } else if class.contains("genre") {
+        "genre"
+    } else if class.contains("container") {
+        "folder"
+    } else {
+        "item"
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Browse {
     Loading,
