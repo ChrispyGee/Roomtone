@@ -102,6 +102,8 @@ pub struct App {
     search_sources: std::collections::HashSet<String>,
     search_types: std::collections::HashSet<String>,
     search_sort: usize,
+    /// Which part of a streaming artist's page is shown: all, top tracks, albums or radio.
+    artist_tab: usize,
     search_genre: Option<String>,
     /// What was typed in the year box: 1985, 1980s, 1985-89.
     search_year: String,
@@ -190,14 +192,20 @@ impl App {
         let open_list = view.and_then(|v| v.strip_prefix("open:")).map(|id| Item {
             id: id.to_string(),
             title: id.rsplit('/').next().unwrap_or(id).trim_start_matches("ALL:").trim_start_matches("ARTIST:").to_string(),
-            class: if id.contains("ARTIST/") || id.starts_with("ARTIST:") {
+            class: if id.contains("ARTIST/") || id.starts_with("ARTIST:") || id.contains(":artist:") {
                 "object.container.person.musicArtist".into()
             } else if id.contains("ALBUM/") {
                 "object.container.album.musicAlbum".into()
             } else {
                 "object.container".into()
             },
-            source: if id.starts_with("LOCAL:") { "local".into() } else { String::new() },
+            source: if id.starts_with("LOCAL:") {
+                "local".into()
+            } else if let Some(n) = id.strip_prefix("SVC:").and_then(|r| r.split('/').next()) {
+                format!("svc:{n}")
+            } else {
+                String::new()
+            },
             is_container: true,
             ..Default::default()
         });
@@ -271,6 +279,7 @@ impl App {
             search_sources: Default::default(),
             search_types: Default::default(),
             search_sort: 0,
+            artist_tab: 0,
             search_genre: None,
             search_year: String::new(),
             scan_text: String::new(),
@@ -375,6 +384,7 @@ impl App {
     }
 
     fn open(&mut self, item: &Item) {
+        self.artist_tab = 0;
         self.stack.push(item.clone());
     }
 

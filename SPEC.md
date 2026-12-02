@@ -286,7 +286,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `sleep_timer` | Stop after `minutes` (0 = off) |
 | `list_favorites` *(read)* | Favorites with refs (`fav1`…) |
 | `list_playlists` *(read)* | Playlists with refs (`pl1`…) |
-| `search` *(read)* | Everything search covers, with refs (`r1`…), up to `limit`; `year` (`1985`, `1980s`, `1985-1989`) keeps only what came out then and says how many results had no year |
+| `search` *(read)* | Everything search covers, with refs (`r1`…), up to `limit` (sources take turns, so one with many hits can't hide another); `service` (e.g. `Spotify`) searches only that connected service; `year` (`1985`, `1980s`, `1985-1989`) keeps only what came out then and says how many results had no year |
 | `play` | A `ref`, or a favorite/playlist `name`; `how`: now, next, end, replace |
 | `get_queue` *(read)* | The queue numbered from 1, the current song marked ▶ |
 | `play_from_queue`, `remove_from_queue`, `clear_queue` | Queue control by position; `remove_from_queue` takes an optional `count` to remove that many songs in a row in one request |
