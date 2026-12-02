@@ -190,7 +190,7 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         (
             "search",
             "Search the music library, favorites, playlists, this computer's music, radio, podcasts and connected services. Each result has a ref to pass to play. Give year (1985, 1980s or 1985-1989) to keep only what came out then; results whose source doesn't say when are left out. A query that is only a year works too.",
-            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
+            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "service": {"type": "string", "description": "Search only this connected service, e.g. Spotify"}, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
             false,
         ),
         (
@@ -760,7 +760,15 @@ impl Mcp {
                     Some(y) => Some(crate::years::YearRange::parse(&y).ok_or_else(|| format!("I can't read “{y}” as a year. Try 1985, 1980s or 1985-1989."))?),
                     None => crate::years::YearRange::parse(&q),
                 };
-                let sources = crate::sources::all_search_sources(&self.b.lock().config);
+                let mut sources = crate::sources::all_search_sources(&self.b.lock().config);
+                if let Some(wanted) = str_arg("service") {
+                    // Only one connected service.
+                    let (sid, name) = self.find_service(&wanted)?;
+                    if self.b.lock().config.account(sid).is_none() {
+                        return Err(format!("{name} isn't connected. Use connect_service first."));
+                    }
+                    sources = vec![format!("svc:{sid}")];
+                }
                 self.b.send(Cmd::Search(q.clone()));
                 let until = Instant::now() + Duration::from_secs(15);
                 loop {
@@ -1917,6 +1925,7 @@ mod unit {
         let services = ok(&m, "list_services", json!({}));
         assert!(services.contains("Apple Music: favorites only"));
         assert!(tool(&m, "check_service", json!({"service": "Spotify"})).1, "not connected in the test settings");
+        assert!(tool(&m, "search", json!({"query": "x", "service": "Spotify"})).1, "searching a service that isn't connected says so");
         m.b.lock().config.mcp.allow_updates = true;
         assert!(tool(&m, "install_update", json!({"room": "Kitchen"})).0.contains("confirm: true"));
         let updates = ok(&m, "check_for_updates", json!({}));

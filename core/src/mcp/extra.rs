@@ -264,7 +264,7 @@ impl Mcp {
     }
 
     /// Match a service the system offers by name (exact first, then a part of it).
-    fn find_service(&self, wanted: &str) -> Result<(u32, String), String> {
+    pub(super) fn find_service(&self, wanted: &str) -> Result<(u32, String), String> {
         let s = self.b.lock();
         let w = wanted.trim().to_lowercase();
         let svc = s.music_services.iter().find(|m| m.name.to_lowercase() == w).or_else(|| s.music_services.iter().find(|m| !w.is_empty() && m.name.to_lowercase().contains(&w)));
