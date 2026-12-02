@@ -1,10 +1,10 @@
 name: CI
 
-# Pull requests build on Linux only; the push to main (the merge result) and a
-# hand-run build all three systems. A newer push cancels the older run, drafts
-# are skipped until marked ready, and changes to docs only build nothing. The
-# three "Build and test" checks are required to merge, so on a pull request the
-# jobs are skipped (which counts as passing) instead of left out.
+# A newer push cancels the older run, drafts are skipped until marked ready, and
+# a pull request that changes only docs builds nothing (the jobs are skipped,
+# which counts as passing; the three "Build and test" checks are required to
+# merge, so they must be skipped rather than left out). This repository is
+# public, so the three-system build is free; it stays on every pull request.
 on:
   push:
     branches: [main]
@@ -45,10 +45,7 @@ jobs:
   build:
     name: Build and test (${{ matrix.os }})
     needs: changes
-    if: >-
-      needs.changes.outputs.code == 'true' &&
-      (github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && matrix.os == 'ubuntu-latest'))
+    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
