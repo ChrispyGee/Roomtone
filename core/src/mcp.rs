@@ -795,12 +795,29 @@ impl Mcp {
                         per_source.iter_mut().for_each(|v| lookup_years::apply(v));
                     }
                 }
+                // Take turns between the sources, so a source with many hits (the free archive) can't
+                // crowd out a connected streaming service that comes later in the order.
+                let mut lists: Vec<std::vec::IntoIter<Item>> = vec![];
                 for v in per_source {
                     let (kept, unknown) = crate::years::keep(v, years);
                     no_year += unknown;
-                    found.extend(kept.into_iter().take(limit));
+                    lists.push(kept.into_iter());
                 }
-                found.truncate(limit);
+                while found.len() < limit {
+                    let mut any = false;
+                    for l in lists.iter_mut() {
+                        if let Some(i) = l.next() {
+                            found.push(i);
+                            any = true;
+                            if found.len() >= limit {
+                                break;
+                            }
+                        }
+                    }
+                    if !any {
+                        break;
+                    }
+                }
                 let mut text = match years {
                     Some(r) if found.is_empty() => {
                         set_structured(json!({"items": []}));
@@ -1521,8 +1538,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 68);
-        assert_eq!(all, 65, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 71);
+        assert_eq!(all, 68, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();

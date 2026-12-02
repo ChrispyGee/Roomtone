@@ -77,6 +77,19 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         ("delete_saved_group", "Delete a saved group by name.", json!({"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}), true),
+        (
+            "connect_service",
+            "Start signing in to a streaming service (Spotify, BBC Sounds, Audible...). Returns a web address and a code for the person to open and approve; then call service_sign_in until it says connected. Services with no sign-in are just switched on.",
+            json!({"type": "object", "properties": {"service": {"type": "string", "description": "e.g. Spotify"}}, "required": ["service"]}),
+            true,
+        ),
+        ("service_sign_in", "Where the current service sign-in stands: waiting for approval, connected or failed. Pass cancel to give up on it.", json!({"type": "object", "properties": {"cancel": {"type": "boolean", "default": false}}}), true),
+        (
+            "disconnect_service",
+            "Sign Roomtone out of a connected streaming service. This does not touch the speakers' own sign-in.",
+            json!({"type": "object", "properties": {"service": {"type": "string", "description": "e.g. Spotify"}}, "required": ["service"]}),
+            true,
+        ),
         ("list_services", "The streaming services and free sources, and whether each is connected, ready to connect, favorites only or switched on.", json!({"type": "object", "properties": {}}), false),
         (
             "check_service",
@@ -248,6 +261,17 @@ impl Mcp {
             out.push(cat(&format!("SVC:{}/", a.sid), &a.name, "Connected streaming service"));
         }
         out
+    }
+
+    /// Match a service the system offers by name (exact first, then a part of it).
+    fn find_service(&self, wanted: &str) -> Result<(u32, String), String> {
+        let s = self.b.lock();
+        let w = wanted.trim().to_lowercase();
+        let svc = s.music_services.iter().find(|m| m.name.to_lowercase() == w).or_else(|| s.music_services.iter().find(|m| !w.is_empty() && m.name.to_lowercase().contains(&w)));
+        match svc {
+            Some(m) => Ok((m.sid, m.name.clone())),
+            None => Err(format!("“{wanted}” isn't one of the services this system offers. See list_services.")),
+        }
     }
 
     fn service_status(&self) -> String {
@@ -685,6 +709,63 @@ impl Mcp {
                 Ok(format!("Deleted group “{real}”"))
             }
             "list_services" => Ok(self.service_status()),
+            "connect_service" => {
+                let wanted = str_arg("service").unwrap_or_default();
+                let (sid, name) = self.find_service(&wanted)?;
+                if self.b.lock().config.account(sid).is_some() {
+                    return Ok(format!("{name} is already connected."));
+                }
+                self.b.lock().link = None;
+                self.wait(Cmd::ConnectService(sid))?;
+                let until = Instant::now() + Duration::from_secs(25);
+                loop {
+                    {
+                        let s = self.b.lock();
+                        if s.config.account(sid).is_some() {
+                            return Ok(format!("{name} is connected."));
+                        }
+                        if let Some(l) = s.link.as_ref().filter(|l| l.sid == sid) {
+                            if l.failed {
+                                return Err(l.status.clone());
+                            }
+                            if !l.url.is_empty() || !l.code.is_empty() {
+                                let mut out = format!("To connect {name}, open this page and approve:\n{}", l.url);
+                                if !l.code.is_empty() {
+                                    out.push_str(&format!("\nCode: {}", l.code));
+                                }
+                                out.push_str("\nThen call service_sign_in to see when it's done (it waits up to 6 minutes).");
+                                return Ok(out);
+                            }
+                        }
+                    }
+                    if Instant::now() > until {
+                        return Err(format!("{name} is taking a while to answer; try again."));
+                    }
+                    thread::sleep(Duration::from_millis(150));
+                }
+            }
+            "service_sign_in" => {
+                if bool_arg("cancel") == Some(true) {
+                    self.wait(Cmd::CancelLink)?;
+                    return Ok("Sign-in cancelled.".into());
+                }
+                let s = self.b.lock();
+                match s.link.as_ref() {
+                    None => Ok("No sign-in is in progress.".into()),
+                    Some(l) if l.failed => Err(l.status.clone()),
+                    Some(l) if l.done => Ok(format!("{} is connected.", l.name)),
+                    Some(l) => Ok(format!("Waiting for approval for {}. {}\n{}", l.name, l.url, if l.code.is_empty() { String::new() } else { format!("Code: {}", l.code) })),
+                }
+            }
+            "disconnect_service" => {
+                let wanted = str_arg("service").unwrap_or_default();
+                let (sid, name) = self.find_service(&wanted)?;
+                if self.b.lock().config.account(sid).is_none() {
+                    return Ok(format!("{name} isn't connected."));
+                }
+                self.wait(Cmd::DisconnectService(sid))?;
+                Ok(format!("Signed Roomtone out of {name}."))
+            }
             "check_service" => {
                 let wanted = str_arg("service").unwrap_or_default().to_lowercase();
                 let acc = self.b.lock().config.accounts.iter().find(|x| x.name.to_lowercase().contains(&wanted)).cloned();
