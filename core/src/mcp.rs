@@ -225,6 +225,12 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "set_start_mode",
+            "Choose what happens to shuffle when an album or playlist is started: shuffle it, play it in order, or leave shuffle as it was. Remembered on this device.",
+            json!({"type": "object", "properties": {"kind": {"type": "string", "enum": ["album", "playlist"]}, "mode": {"type": "string", "enum": ["shuffle", "order", "leave"]}}, "required": ["kind", "mode"]}),
+            true,
+        ),
+        (
             "move_item",
             "Change where an item sits in the Favorites or Playlists list, as numbered by list_favorites or list_playlists (from 1). The order is kept on this device only; the speakers' own order is not changed.",
             json!({"type": "object", "properties": {"list": {"type": "string", "enum": ["favorites", "playlists"]}, "position": {"type": "integer", "minimum": 1}, "new_position": {"type": "integer", "minimum": 1}}, "required": ["list", "position", "new_position"]}),
@@ -990,6 +996,24 @@ impl Mcp {
                 let name = |g: &str| s.find_group(g).map(|(h, x)| h.group_name(x)).unwrap_or_default();
                 Ok(format!("Moving the music from {} to {}", name(&from), name(&to)))
             }
+            "set_start_mode" => {
+                let kind = str_arg("kind").unwrap_or_default();
+                let mode = match str_arg("mode").as_deref() {
+                    Some("shuffle") => "shuffle",
+                    Some("order") => "order",
+                    Some("leave") => "",
+                    _ => return Err("Which mode: shuffle, order or leave?".into()),
+                };
+                self.wait(Cmd::SetStartMode(kind.clone(), mode.to_string()))?;
+                Ok(format!(
+                    "Starting a {kind} will now {}",
+                    match mode {
+                        "shuffle" => "shuffle it",
+                        "order" => "play it in order",
+                        _ => "leave shuffle as it was",
+                    }
+                ))
+            }
             "move_item" => {
                 let container = match str_arg("list").as_deref() {
                     Some("favorites") => "FV:2",
@@ -1603,8 +1627,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 73);
-        assert_eq!(all, 70, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 74);
+        assert_eq!(all, 71, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();

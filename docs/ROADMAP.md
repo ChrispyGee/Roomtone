@@ -120,7 +120,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 
 24. **Move playback to another room (built; desktop and the assistant tool, demo and tests only; phones still to do)** (Sonos's *Play to*, and Sonos's default behaviour: **the music moves, the source room stops**). A core command (`move_playback`, a changing tool, in the demo system too): carry over the queue and position, or the stream, the volume stays with the room, the source stops. Across S1 and S2 it uses play along's copy logic. Rooms menu item on every screen.
 25. **Reorder favorites (built: core, desktop menu and assistant tool; phone drag handles still to do).** The speakers have no reorder call, so keep the order locally (`config.json`, `#[serde(default)]`, part of backups) and apply it wherever favorites, playlists or stations are listed; drag handle on the desktop window. A different machine shows its own order unless the backup is restored (accepted).
-26. **Shuffle and repeat when you start something.** Ask or remember per kind (album, playlist, station) instead of inheriting whatever the room was last set to.
+26. **Shuffle when you start something (built: a remembered choice for albums and for playlists, in Settings and `set_start_mode`; repeat and stations not covered, and no ask-each-time prompt: it would slow every start).** Original: ask or remember per kind (album, playlist, station) instead of inheriting whatever the room was last set to.
 27. **Ask which room on open.** An off-by-default setting: after the app has been idle a while, ask which room to control.
 28. **Stereo or spatial per album (check first).** Only if the sources report a spatial mix; otherwise drop.
 

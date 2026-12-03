@@ -539,6 +539,10 @@ pub struct Config {
     /// order. Kept on this device; the speakers' own order isn't changed.
     #[serde(default)]
     pub item_order: std::collections::HashMap<String, Vec<String>>,
+    /// What to do with shuffle when an album (`album`) or a playlist (`playlist`) is started:
+    /// `shuffle`, `order`, or not listed to leave it as it was.
+    #[serde(default)]
+    pub start_modes: std::collections::HashMap<String, String>,
 }
 
 fn default_volume_step() -> u8 {
@@ -587,6 +591,7 @@ impl Default for Config {
             remember_history: true,
             room_order: vec![],
             item_order: Default::default(),
+            start_modes: Default::default(),
         }
     }
 }

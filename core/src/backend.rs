@@ -116,6 +116,8 @@ pub enum Cmd {
     Unlink(String),
     /// Move an item in Favorites ("FV:2") or Playlists ("SQ:") from one place to another in the list as shown; the order is kept on this device.
     MoveItem(String, usize, usize),
+    /// Choose what happens to shuffle when an album ("album") or playlist ("playlist") is started: "shuffle", "order" or "" (leave as it is).
+    SetStartMode(String, String),
     /// Move what a group is playing to another group (any system): it starts there, and stops here.
     MovePlayback(String, String),
     /// Ask the speakers of a system (by household id) whether newer software is available.
@@ -1295,6 +1297,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::LinkGroups(..)
         | Cmd::MovePlayback(..)
         | Cmd::MoveItem(..)
+        | Cmd::SetStartMode(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
@@ -1709,6 +1712,22 @@ fn load_alarms(b: &Backend, ip: &str) -> Result<(), String> {
 
 /// Work that doesn't depend on the speakers: settings, other music sources and search.
 /// Returns the command to pass on to the speakers (or demo), if any.
+/// The play-mode change the person asked for when this kind of thing is started, if it isn't already so.
+fn start_mode_for(b: &Backend, group: &str, item: &Item) -> Option<Cmd> {
+    let kind = if item.class.contains("playlist") {
+        "playlist"
+    } else if item.class.contains("musicAlbum") {
+        "album"
+    } else {
+        return None;
+    };
+    let s = b.lock();
+    let want = s.config.start_modes.get(kind)?;
+    let (_, g) = s.find_group(group)?;
+    let shuffle = want == "shuffle";
+    (g.shuffle != shuffle).then(|| Cmd::SetPlayMode(group.to_string(), shuffle, g.repeat))
+}
+
 fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String> {
     let save = |b: &Backend| {
         let cfg = b.lock().config.clone();
@@ -2181,6 +2200,28 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             let (b2, l2, f2) = (b.clone(), lead.clone(), follow.clone());
             thread::spawn(move || sync_link(&b2, &l2, &f2));
             Ok(None)
+        }
+        Cmd::SetStartMode(kind, mode) => {
+            if kind != "album" && kind != "playlist" || !["shuffle", "order", ""].contains(&mode.as_str()) {
+                return Err(crate::t!("That isn't a choice I know.").into());
+            }
+            {
+                let mut s = b.lock();
+                if mode.is_empty() {
+                    s.config.start_modes.remove(&kind);
+                } else {
+                    s.config.start_modes.insert(kind, mode);
+                }
+            }
+            save(b);
+            Ok(None)
+        }
+        // Starting an album or playlist with a chosen shuffle: set it first (it stays with the room).
+        Cmd::PlayItem(g, item, how) if matches!(how, PlayHow::Now | PlayHow::Replace) && start_mode_for(b, &g, &item).is_some() => {
+            if let Some(m) = start_mode_for(b, &g, &item) {
+                b.send(m);
+            }
+            Ok(Some(Cmd::PlayItem(g, item, how)))
         }
         Cmd::MoveItem(container, from, to) => {
             if container != "FV:2" && container != "SQ:" {
@@ -5284,6 +5325,31 @@ mod unit {
             "both groups end up with the leader's repeat and no shuffle"
         );
         assert!(b.lock().toasts.iter().any(|t| t.text.contains("Shuffle is off")), "the person is told");
+    }
+
+    #[test]
+    fn a_chosen_shuffle_is_set_when_a_playlist_starts() {
+        let b = demo_backend();
+        let g = b.lock().households[0].groups[0].id.clone();
+        let pl = {
+            let s = b.lock();
+            match s.browse.get("SQ:") {
+                Some(Browse::Ready(v)) => v.iter().find(|i| i.class.contains("playlist")).cloned(),
+                _ => None,
+            }
+        }
+        .or_else(|| crate::demo::browse("SQ:").into_iter().find(|i| i.class.contains("playlist")))
+        .expect("the demo has a playlist");
+        b.lock().group_mut(&g).unwrap().shuffle = false;
+        b.send_and_wait(Cmd::SetStartMode("playlist".into(), "shuffle".into()), Duration::from_secs(5)).unwrap();
+        assert!(b.send_and_wait(Cmd::SetStartMode("album".into(), "sideways".into()), Duration::from_secs(5)).is_err());
+        b.send_and_wait(Cmd::PlayItem(g.clone(), pl.clone(), PlayHow::Now), Duration::from_secs(5)).unwrap();
+        assert!(wait_for(5, || b.lock().find_group(&g).unwrap().1.shuffle), "shuffle is on");
+        b.send_and_wait(Cmd::SetStartMode("playlist".into(), "order".into()), Duration::from_secs(5)).unwrap();
+        b.send_and_wait(Cmd::PlayItem(g.clone(), pl, PlayHow::Now), Duration::from_secs(5)).unwrap();
+        assert!(wait_for(5, || !b.lock().find_group(&g).unwrap().1.shuffle), "and off again");
+        b.send_and_wait(Cmd::SetStartMode("playlist".into(), "".into()), Duration::from_secs(5)).unwrap();
+        assert!(b.lock().config.start_modes.is_empty());
     }
 
     #[test]
