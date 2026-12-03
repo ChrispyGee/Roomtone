@@ -803,7 +803,17 @@ fn track_update_to(
         match s.households.iter().find(|h| h.id == hid) {
             // Only the speakers the update was sent to are followed and counted (the others were already on it).
             Some(h) => match s.update_targets.get(hid) {
-                Some(t) if !t.is_empty() => (t.clone(), t.iter().map(|ip| h.rooms.iter().find(|r| &r.ip == ip).map_or(ip.clone(), |r| r.name.clone())).collect()),
+                // Rooms that share an address (the demo's have none) are matched in order, so each keeps its own name.
+                Some(t) if !t.is_empty() => (
+                    t.clone(),
+                    t.iter()
+                        .enumerate()
+                        .map(|(i, ip)| {
+                            let earlier = t[..i].iter().filter(|x| *x == ip).count();
+                            h.rooms.iter().filter(|r| &r.ip == ip).nth(earlier).map_or(ip.clone(), |r| r.name.clone())
+                        })
+                        .collect(),
+                ),
                 _ => (h.rooms.iter().map(|r| r.ip.clone()).collect(), h.rooms.iter().map(|r| r.name.clone()).collect()),
             },
             None => return UpdateState::Failed(crate::t!("That system isn't available right now").into()),
@@ -5713,6 +5723,28 @@ mod unit {
         assert_eq!(p.steps[0], (names[0].clone(), UpdateStep::Done));
         assert_eq!(p.steps[1], (names[1].clone(), UpdateStep::Restarting));
         assert_eq!(p.steps[2], (names[2].clone(), UpdateStep::Waiting));
+    }
+
+    #[test]
+    fn rooms_without_their_own_address_keep_their_own_names_in_the_update_steps() {
+        let b = demo_backend();
+        let (hid, names): (String, Vec<String>) = {
+            let s = b.lock();
+            (s.households[0].id.clone(), s.households[0].rooms.iter().map(|r| r.name.clone()).collect())
+        };
+        // The demo's rooms have no address, so every update target is the same empty string.
+        b.lock().update_targets.insert(hid.clone(), names.iter().map(|_| String::new()).collect());
+        let probe = |_: usize, _: usize, _: &str| Some("old".to_string());
+        let state = track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_millis(30), stall_after: Duration::from_secs(60) },
+        );
+        let UpdateState::Unfinished(p) = state else { panic!("expected Unfinished, got {state:?}") };
+        assert_eq!(p.steps.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(), names);
     }
 
     #[test]
