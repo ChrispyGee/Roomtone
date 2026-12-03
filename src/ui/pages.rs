@@ -403,7 +403,26 @@ impl App {
         }
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         menu_from_keyboard(ui, &resp);
-        resp.context_menu(|ui| self.item_menu(ui, item, gid));
+        resp.context_menu(|ui| {
+            self.item_menu(ui, item, gid);
+            // Favorites and Playlists can be arranged (the order is kept on this computer).
+            if salt.0 == "FV:2" || salt.0 == "SQ:" {
+                ui.separator();
+                let at = salt.1;
+                if at > 0 && ui.button(t!("Move earlier")).clicked() {
+                    self.out.push(Cmd::MoveItem(salt.0.to_string(), at, at - 1));
+                    ui.close();
+                }
+                if at > 0 && ui.button(t!("Move to the start")).clicked() {
+                    self.out.push(Cmd::MoveItem(salt.0.to_string(), at, 0));
+                    ui.close();
+                }
+                if ui.button(t!("Move later")).clicked() {
+                    self.out.push(Cmd::MoveItem(salt.0.to_string(), at, at + 1));
+                    ui.close();
+                }
+            }
+        });
     }
 
     fn play(&mut self, gid: Option<&str>, item: &Item, how: PlayHow) {
@@ -566,7 +585,8 @@ impl App {
         if id == "FV:2" && !kept.is_empty() && matches!(b, Some(Browse::Ready(v)) if v.is_empty()) {
             // Nothing on the speakers yet; just show the app's own.
         } else {
-            self.loading_or(ui, id, b, empty, |me, ui, items| me.tile_grid(ui, items, gid.as_deref(), id));
+            let order = s.config.item_order.get(id).cloned().unwrap_or_default();
+            self.loading_or(ui, id, b, empty, |me, ui, items| me.tile_grid(ui, &apply_item_order(&order, items.to_vec()), gid.as_deref(), id));
         }
         if id == "FV:2" && !kept.is_empty() {
             ui.add_space(12.0);

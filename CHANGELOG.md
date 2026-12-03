@@ -5,6 +5,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Added
+- **Arrange Favorites and Playlists.** Right-click a tile › *Move earlier*, *Move to the start* or *Move later*; the order is kept on this computer (it is in backups) and the speakers aren't changed. The assistant has `move_item` for it (73 tools in all); the phone apps will use it.
 - **Move the music to another room.** Right-click a room's card › *Move the music to…*, or the assistant's `move_playback` tool (72 tools in all). What is playing starts in the other room, at the same song and place, and stops in the first; it works between S1 and S2 systems too. Demo and tests only so far.
 - **Each room's network address in the assistant's status.** `get_status` lists the address (IP) of every room beside its model and software version, so the phone apps can show it in their speaker details. The first `get_status` also asks each speaker whether it's on a cable or Wi-Fi, so `connection` (*wired* or *wireless*) is filled in on the calls after it; before, only the desktop window asked.
 - **Test builds say so.** Every build that isn't a release shows a build identifier after the version number: `0.9.7+abc1234`, or `0.9.7+abc1234.dirty` when built from uncommitted changes. It appears in *About*, *Copy report*, `--help`, crash logs and backup files, so a test build is never mistaken for a release. The new-version check still compares the plain number. Release builds (made with `ROOMTONE_RELEASE=1`, which the release workflows set) show just the number.

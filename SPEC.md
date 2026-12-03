@@ -78,6 +78,7 @@ The source of truth for **what Roomtone does**. Code, tests and docs should agre
   - Links last until the app quits; they aren't saved.
 
 ### 4.2 Playback
+- **Arrange favorites and playlists.** Right-click (or the keyboard menu key on) a tile on Favorites or Playlists: *Move earlier*, *Move to the start*, *Move later*. The order is kept on this computer as `item_order` in `config.json` (items keyed by title and address; unlisted items follow, in the speakers' order), is part of a backup's app section, and doesn't change the speakers. The assistant's `move_item` does the same by position. Favorites kept in this app are not arranged.
 - **Move playback.** Right-click a room card › *Move the music to…* (or the `move_playback` tool) starts what a room is playing in another room, in either system, and stops the first. The queue moves with its place in the song (or the stream starts again), and shuffle and repeat go with it; the volume stays with each room. Across S1 and S2 it uses the same copy as play along. Any play-along link on either room is dropped.
 - Play, pause, next, previous, seek, shuffle, repeat (off/all/one), crossfade, sleep timer (15, 30, 45 min, 1 h, 2 h, or off).
 - **Now Playing** page: large art, track details, the **sound** of what's playing as small labels (format such as FLAC or MP3, sample rate, bit depth, bitrate, and *Lossless*) wherever the speaker says (nothing is shown that isn't reported; it's read from details fetched with each poll, so no extra traffic), with **Technical details** (what the speaker sent, with addresses reduced to their kind) and *Copy details* for reports, artist link ("everything by this artist"), the group's room volumes, play mode, crossfade, sleep timer, upcoming queue. With **Lyrics** switched on (§4.8), a *Lyrics* section (tagged *Experimental*) sits above the volumes for a song that isn't a live stream: while asking it shows *Looking for lyrics…*; timed lyrics highlight the current line and scroll to follow the song (scrolling by hand still works), plain lyrics are just listed, and *No lyrics found*, *This song has no words* or the reason a look-up failed are said in words. Found lyrics are kept in memory for the run only. A **Volume** section has a slider per room and, for a group, an *All rooms* slider; when the rooms in the group aren't all at the group's volume, *Match all rooms to this volume* under *All rooms* sets every room to that volume (one room-volume command per room).
@@ -293,6 +294,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `play_from_queue`, `remove_from_queue`, `clear_queue` | Queue control by position; `remove_from_queue` takes an optional `count` to remove that many songs in a row in one request |
 | `group_rooms`, `ungroup_room`, `group_all`, `use_saved_group` | Grouping within one system |
 | `play_along`, `stop_play_along` | Play along across systems (§4.1) |
+| `move_item` | Rearrange Favorites or Playlists (order kept on this device; §5) |
 | `move_playback` | Move the music from a room to another room, in either system; the first room stops (§4.1) |
 | `switch_input` | Line-in or TV input, optionally from another room |
 | `get_sound` *(read)*, `set_sound` | Bass, treble, loudness, night sound, speech enhancement, status light, and (only for a room that has them, listed under `home_theatre`) `sub_enabled`, `sub_level`, `sub_inverted`, `surround_enabled`, `surround_tv_level`, `surround_music_level`, `height_level`, `audio_delay`, `trueplay`; asking for one the room lacks is an error that says what it needs |
@@ -458,7 +460,7 @@ Quick checks that a change hasn't broken behaviour. Each needs no real speakers 
 
 1. `cargo test` passes: 103 unit tests, including that every phrase is translated and placeholders are kept.
 2. `roomtone --screenshot shots/x.png` saves a non-blank picture of the demo system within a few seconds.
-3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 69 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 72 with every switch on) and 22 when look-only.
+3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 70 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 73 with every switch on) and 22 when look-only.
 4. With the link off, `tools/call` answers error −32001.
 5. Over HTTP, a request without the key gets 401, one with `Origin: https://example.com` gets 403, and `--mcp-off` closes the port within ~2 s.
 6. In the demo: `play_along` from "Living Room" to "Office", then `playback next` on Living Room, changes Office's track too.

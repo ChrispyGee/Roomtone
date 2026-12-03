@@ -114,6 +114,8 @@ pub enum Cmd {
     LinkGroups(String, String),
     /// Stop a group following (or being followed by) a group in another system.
     Unlink(String),
+    /// Move an item in Favorites ("FV:2") or Playlists ("SQ:") from one place to another in the list as shown; the order is kept on this device.
+    MoveItem(String, usize, usize),
     /// Move what a group is playing to another group (any system): it starts there, and stops here.
     MovePlayback(String, String),
     /// Ask the speakers of a system (by household id) whether newer software is available.
@@ -1292,6 +1294,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::CheckService(_)
         | Cmd::LinkGroups(..)
         | Cmd::MovePlayback(..)
+        | Cmd::MoveItem(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
@@ -2177,6 +2180,24 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             }
             let (b2, l2, f2) = (b.clone(), lead.clone(), follow.clone());
             thread::spawn(move || sync_link(&b2, &l2, &f2));
+            Ok(None)
+        }
+        Cmd::MoveItem(container, from, to) => {
+            if container != "FV:2" && container != "SQ:" {
+                return Err(crate::t!("Only Favorites and Playlists can be arranged.").into());
+            }
+            {
+                let mut s = b.lock();
+                let items = match s.browse.get(&container) {
+                    Some(Browse::Ready(v)) => crate::model::apply_item_order(s.config.item_order.get(&container).map(|o| o.as_slice()).unwrap_or(&[]), v.clone()),
+                    _ => return Err(crate::t!("Open the list first, then arrange it.").into()),
+                };
+                let Some(order) = crate::model::order_after_item_move(&items, from, to) else {
+                    return Err(crate::t!("That place isn't in the list.").into());
+                };
+                s.config.item_order.insert(container, order);
+            }
+            save(b);
             Ok(None)
         }
         Cmd::MovePlayback(from, to) => {
