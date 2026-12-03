@@ -574,7 +574,21 @@ fn check_updates(b: &Backend, hid: &str) -> UpdateState {
         return UpdateState::Failed(crate::t!("That system isn't available right now").into());
     }
     // Every speaker is asked: one that has already been updated says nothing about one that hasn't.
-    let looks: Vec<UpdateLook> = ips.iter().map(|ip| UpdateLook { offer: speaker::check_for_update(ip), build: speaker::software_version(ip) }).collect();
+    // The build an older model is taken to can be earlier than the offer's: the manifest says which.
+    let mut manifests: HashMap<String, String> = HashMap::new();
+    let mut looks: Vec<UpdateLook> = vec![];
+    for ip in &ips {
+        let offer = speaker::check_for_update(ip);
+        let build = speaker::software_version(ip);
+        let goal = match (&offer, &build) {
+            (Ok(Some(o)), Some(have)) if !o.manifest.is_empty() => {
+                let text = manifests.entry(o.manifest.clone()).or_insert_with(|| crate::net::soap::get_text(&o.manifest).unwrap_or_default());
+                Some(goal_from_manifest(text, have, &o.version, system).0)
+            }
+            _ => None,
+        };
+        looks.push(UpdateLook { offer, build, goal });
+    }
     let (state, behind) = decide_update(system, looks);
     b.lock().update_behind.insert(hid.to_string(), behind.into_iter().filter_map(|i| names.get(i).cloned()).collect());
     state
@@ -584,6 +598,8 @@ fn check_updates(b: &Backend, hid: &str) -> UpdateState {
 struct UpdateLook {
     offer: Result<Option<speaker::UpdateOffer>, String>,
     build: Option<String>,
+    /// The build the manifest takes this speaker to, when it could be worked out.
+    goal: Option<String>,
 }
 
 /// From what every speaker of a system said: an update is available when any speaker was offered a
@@ -602,7 +618,8 @@ fn decide_update(system: System, looks: Vec<UpdateLook>) -> (UpdateState, Vec<us
             Ok(None) => asked += 1,
             Ok(Some(offer)) => {
                 asked += 1;
-                if offer.system() != system || look.build.as_deref().is_some_and(|v| build_reached(v, &offer.version)) {
+                let target = look.goal.as_deref().unwrap_or(&offer.version);
+                if offer.system() != system || look.build.as_deref().is_some_and(|v| build_reached(v, target)) {
                     continue;
                 }
                 behind.push(i);
@@ -642,17 +659,21 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
     b.lock().update_targets.insert(hid.to_string(), rooms.iter().map(|(_, ip, _)| ip.clone()).collect());
     // Where each speaker should end up, from the manifest and the build it is on right now.
     let manifest = if demo_mode || offer.manifest.is_empty() { String::new() } else { crate::net::soap::get_text(&offer.manifest).unwrap_or_default() };
-    let goals: Vec<String> = rooms
+    let picked: Vec<(String, String)> = rooms
         .iter()
         .map(|(_, ip, _)| {
+            let own = (offer.version.clone(), offer.url.clone());
             if demo_mode {
-                offer.version.clone()
-            } else {
-                speaker::software_version(ip).map_or(offer.version.clone(), |start| goal_from_manifest(&manifest, &start, &offer.version))
+                return own;
+            }
+            match speaker::software_version(ip).map(|start| goal_from_manifest(&manifest, &start, &offer.version, system)) {
+                Some((version, Some(url))) => (version, url),
+                Some((version, None)) => (version, offer.url.clone()),
+                None => own,
             }
         })
         .collect();
-    b.lock().update_goals.insert(hid.to_string(), goals);
+    b.lock().update_goals.insert(hid.to_string(), picked.iter().map(|(v, _)| v.clone()).collect());
     let mut failed = vec![];
     for (i, (uuid, ip, name)) in rooms.iter().enumerate() {
         b.lock().updates.insert(hid.to_string(), UpdateState::Installing(i, total));
@@ -662,7 +683,7 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
             if let Some(r) = b.lock().room_mut(uuid) {
                 r.version = "16.5".into();
             }
-        } else if let Err(e) = speaker::begin_update(ip, &offer.url) {
+        } else if let Err(e) = speaker::begin_update(ip, &picked[i].1) {
             failed.push(format!("{name} ({e})"));
         }
         thread::sleep(Duration::from_millis(300));
@@ -707,14 +728,17 @@ fn version_key(v: &str) -> Option<(u64, u64, u64)> {
 /// and an older model can end on an earlier one (seen: an offer of 98.1-83231 while the images for
 /// older models stop at 86.12-83150). Without the speaker's model id, the images that apply are the
 /// ones whose *from* range holds `start` and whose build is newer (by id) than `start`; the goal is
-/// the lowest of those and the offer's own build. That is an estimate: from some starting builds an
+/// the lowest of those and the offer's own build, with that image's download address (the offer's own
+/// address is for the system's newest build, and did nothing on speakers that image doesn't cover).
+/// That is an estimate: from some starting builds an
 /// image meant for another model also matches, and the goal then comes out lower than the speaker's
 /// real one (a speaker is shown as finished a step early; its real version is read again afterwards).
 /// Falls back to the offer's build.
-fn goal_from_manifest(manifest: &str, start: &str, header: &str) -> String {
-    let (Some(start_key), Some(start_id)) = (version_key(start), build_id(start)) else { return header.to_string() };
-    let Ok(doc) = roxmltree::Document::parse(manifest) else { return header.to_string() };
-    let mut best = (build_id(header), header.to_string());
+fn goal_from_manifest(manifest: &str, start: &str, header: &str, system: System) -> (String, Option<String>) {
+    let fallback = || (header.to_string(), None);
+    let (Some(start_key), Some(start_id)) = (version_key(start), build_id(start)) else { return fallback() };
+    let Ok(doc) = roxmltree::Document::parse(manifest) else { return fallback() };
+    let mut best = (build_id(header), header.to_string(), None::<String>);
     for image in doc.descendants().filter(|n| n.tag_name().name() == "image") {
         let Some(version) = image.attribute("version") else { continue };
         if image.attribute("is_store").is_some() || image.text().is_none_or(|t| t.trim().is_empty()) {
@@ -723,11 +747,18 @@ fn goal_from_manifest(manifest: &str, start: &str, header: &str) -> String {
         let from_ok = image.attribute("fromver_min").and_then(version_key).is_none_or(|min| start_key >= min)
             && image.attribute("fromver_max").and_then(version_key).is_none_or(|max| start_key <= max);
         let Some(id) = build_id(version) else { continue };
-        if from_ok && id > start_id && best.0.is_none_or(|b| id < b) {
-            best = (Some(id), version.to_string());
+        // Never a build of the other generation (S1 and S2 software must not be mixed).
+        let same_generation = crate::net::discovery::system_from("", version) == system;
+        if from_ok && same_generation && id > start_id && best.0.is_none_or(|b| id < b) {
+            best = (Some(id), version.to_string(), image.text().map(|t| t.trim().to_string()).filter(|u| update_url_ok(u)));
         }
     }
-    best.1
+    (best.1, best.2)
+}
+
+/// An address the speakers may be told to download from: the maker's own update server only.
+fn update_url_ok(url: &str) -> bool {
+    url.starts_with("http://update-firmware.sonos.com/") || url.starts_with("https://update-firmware.sonos.com/")
 }
 
 /// Follow an update the speakers were told to install: look at each room's own software build
@@ -5682,21 +5713,43 @@ mod unit {
     }
 
     #[test]
+    fn a_speaker_on_the_build_its_manifest_gives_it_is_up_to_date() {
+        let at_goal = UpdateLook {
+            offer: Ok(Some(speaker::UpdateOffer { manifest: String::new(), version: "98.1-83231".into(), url: "http://u".into(), size: 0 })),
+            build: Some("86.12-83150".into()),
+            goal: Some("86.12-83150".into()),
+        };
+        assert!(matches!(decide_update(System::S2, vec![at_goal]).0, UpdateState::UpToDate), "the offer's newest build is not one this speaker can reach");
+        let behind = UpdateLook {
+            offer: Ok(Some(speaker::UpdateOffer { manifest: String::new(), version: "98.1-83231".into(), url: "http://u".into(), size: 0 })),
+            build: Some("86.11-82170".into()),
+            goal: Some("86.12-83150".into()),
+        };
+        assert!(matches!(decide_update(System::S2, vec![behind]).0, UpdateState::Available(_)));
+    }
+
+    #[test]
     fn a_speakers_goal_comes_from_the_manifest_not_just_the_offers_header() {
         // The shape of a real manifest (trimmed): the offer names 98.1-83231, but no image installs it, and the
         // newest image for the older models is 86.12-83150, which needs 73.0-42060 or newer to start from.
         let manifest = r#"<update_manifest system_version="98.1-83231" swgen="2"><update_list>
             <image model="8" fromver_min="57.19-46310" fromver_max="57.99-99999" version="86.12-83150">http://x/a</image>
-            <image model="8" fromver_min="73.0-42060" version="86.12-83150">http://x/a</image>
+            <image model="8" fromver_min="73.0-42060" version="86.12-83150">http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150</image>
             <image model="12" fromver_min="73.0-42060" version="86.12-83150">http://x/a</image>
             <image model="3" fromver_min="64.3-21160" fromver_max="90.0-67299" version="90.0-67300">http://x/b</image>
             <image model="10" version="82.3-60160" is_store="1">https://store</image>
             <image model="13" fromver_max="57.5-87009" version="57.5-87010">http://x/c</image>
         </update_list></update_manifest>"#;
-        assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231"), "86.12-83150", "an older model ends on its own newest image");
-        assert_eq!(goal_from_manifest(manifest, "86.12-83150", "98.1-83231"), "98.1-83231", "nothing newer applies: the offer's build");
-        assert_eq!(goal_from_manifest("not xml", "86.11-82170", "98.1-83231"), "98.1-83231", "an unreadable manifest falls back");
-        assert_eq!(goal_from_manifest(manifest, "unknown", "98.1-83231"), "98.1-83231");
+        assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).0, "86.12-83150", "an older model ends on its own newest image");
+        assert_eq!(goal_from_manifest(manifest, "86.12-83150", "98.1-83231", System::S2).0, "98.1-83231", "nothing newer applies: the offer's build");
+        assert_eq!(
+            goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).1.as_deref(),
+            Some("http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150"),
+            "the image's own address is the one to send"
+        );
+        assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S1), ("98.1-83231".to_string(), None), "an S2 image is never picked for an S1 system");
+        assert_eq!(goal_from_manifest("not xml", "86.11-82170", "98.1-83231", System::S2).0, "98.1-83231", "an unreadable manifest falls back");
+        assert_eq!(goal_from_manifest(manifest, "unknown", "98.1-83231", System::S2).0, "98.1-83231");
     }
 
     #[test]
@@ -5828,6 +5881,7 @@ mod unit {
                 .map(|o| o.map(|v| speaker::UpdateOffer { manifest: String::new(), version: v.into(), url: "http://example/update".into(), size: 0 }))
                 .map_err(|e| e.to_string()),
             build: build.map(String::from),
+            goal: None,
         }
     }
 
