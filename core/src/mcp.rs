@@ -266,15 +266,15 @@ fn sound_json(g: &Group) -> Value {
     json!({"labels": q.labels(), "lossless": q.lossless})
 }
 
-/// One room as an assistant sees it: name, model, software version, how it's connected (when
-/// known), volume and whether it answers.
+/// One room as an assistant sees it: name, model, software version, network address, how it's
+/// connected (when known), volume and whether it answers.
 fn room_json(s: &AppState, r: &Room) -> Value {
     let connection = match s.connections.get(&r.uuid) {
         Some(crate::status::Connection::Wired) => Some("wired"),
         Some(crate::status::Connection::Wireless) => Some("wireless"),
         _ => None,
     };
-    json!({"name": r.name, "model": r.model, "software": r.version, "connection": connection, "volume": r.volume, "muted": r.muted, "responding": r.online})
+    json!({"name": r.name, "model": r.model, "software": r.version, "ip": r.ip, "connection": connection, "volume": r.volume, "muted": r.muted, "responding": r.online})
 }
 
 fn transport_word(t: Transport) -> &'static str {
@@ -1574,6 +1574,8 @@ mod unit {
         let m = link();
         let status: Value = serde_json::from_str(&ok(&m, "get_status", json!({}))).unwrap();
         assert_eq!(status["systems"].as_array().unwrap().len(), 2);
+        let rooms = status["systems"][0]["rooms"].as_array().unwrap();
+        assert!(rooms.iter().all(|r| r["ip"].is_string()), "every room lists its address: {rooms:?}");
         let before = ok(&m, "now_playing", json!({"room": "Living Room"}));
         ok(&m, "playback", json!({"room": "Living Room", "action": "next"}));
         assert_ne!(ok(&m, "now_playing", json!({"room": "Living Room"})), before);

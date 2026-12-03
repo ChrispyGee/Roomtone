@@ -5,6 +5,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Added
+- **Each room's network address in the assistant's status.** `get_status` lists the address (IP) of every room beside its model and software version, so the phone apps can show it in their speaker details.
 - **Test builds say so.** Every build that isn't a release shows a build identifier after the version number: `0.9.7+abc1234`, or `0.9.7+abc1234.dirty` when built from uncommitted changes. It appears in *About*, *Copy report*, `--help`, crash logs and backup files, so a test build is never mistaken for a release. The new-version check still compares the plain number. Release builds (made with `ROOMTONE_RELEASE=1`, which the release workflows set) show just the number.
 - **Search one music service.** The assistant's `search` tool takes an optional `service` (for example Spotify) to look only in that connected service; the phone apps use it for *Search in*.
 - **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
