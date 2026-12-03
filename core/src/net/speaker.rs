@@ -808,6 +808,9 @@ pub fn account_number(ip: &str, sid: u32) -> Option<u32> {
 /// A newer software version the speakers' update service offers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UpdateOffer {
+    /// The update manifest: which version each model is taken to (the offer's own version is the
+    /// system's newest and isn't what an older model ends on).
+    pub manifest: String,
     /// The build number, e.g. "57.19-41110" (S1) or "86.3-61160" (S2).
     pub version: String,
     pub url: String,
@@ -839,7 +842,12 @@ pub(crate) fn parse_update_item(xml: &str) -> R<Option<UpdateOffer>> {
     if version.is_empty() || url.is_empty() {
         return Ok(None);
     }
-    Ok(Some(UpdateOffer { version, url, size: n.attribute("DownloadSize").and_then(|x| x.parse().ok()).unwrap_or(0) }))
+    Ok(Some(UpdateOffer {
+        manifest: n.attribute("ManifestURL").unwrap_or("").to_string(),
+        version,
+        url,
+        size: n.attribute("DownloadSize").and_then(|x| x.parse().ok()).unwrap_or(0),
+    }))
 }
 
 /// What a speaker says about itself (model, hardware version, software generation).

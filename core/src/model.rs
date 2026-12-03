@@ -861,6 +861,8 @@ pub struct AppState {
     pub year_lookups_left: usize,
     /// The speakers (by address) an update was sent to, by system: only these are followed and counted.
     pub update_targets: HashMap<String, Vec<String>>,
+    /// For each of those speakers, the software build an update is expected to take it to.
+    pub update_goals: HashMap<String, Vec<String>>,
     /// What the *Can it move to S2?* look found, by system.
     pub s2: HashMap<String, S2State>,
     /// The latest *Can't find my speakers?* check.
@@ -966,6 +968,7 @@ impl Default for AppState {
             year_lookups: HashMap::new(),
             year_lookups_left: 0,
             update_targets: HashMap::new(),
+            update_goals: HashMap::new(),
             s2: HashMap::new(),
             diagnosis: None,
             connections: HashMap::new(),
