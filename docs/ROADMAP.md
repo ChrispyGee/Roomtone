@@ -127,7 +127,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 **Wave 3: reliability**
 
 29. **System health (built in December 2026 on the desktop and in the assistant: unit tests only, the demo shows nothing because its rooms all answer; phone page not built).** Per speaker: last answered, wired or wireless, software, and speakers in one system on different versions; a plain "what to try" (closer to the router, restart it, check the cable). Mostly built from what the polls already read. The thread's loudest unanswered complaints: speakers dropping off Wi-Fi, Ethernet speakers losing AirPlay, speakers vanishing.
-30. **Update awareness.** Per-speaker progress and a "this can take 30 minutes for five speakers" note when updating.
+30. **Update awareness (built in December 2026 on the desktop and in the assistant: unit tests only, new lines not yet seen on screen; phone page not built).** Per-speaker progress and a "this can take 30 minutes for five speakers" note when updating.
 
 **Wave 4: reach**
 

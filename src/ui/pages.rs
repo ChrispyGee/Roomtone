@@ -3157,6 +3157,45 @@ impl App {
                             Some(UpdateState::Failed(e)) => (t!("Couldn't check: {error}", error = e), BAD()),
                         };
                         ui.label(RichText::new(text).size(12.5).color(color));
+                        // How long it takes, before and while it runs; and each speaker's own step.
+                        match state {
+                            Some(UpdateState::Available(_)) => {
+                                // Only the speakers that are behind are updated; with none listed, all of them.
+                                let behind = s.update_behind.get(&h.id).map_or(0, |b| b.len());
+                                let n = if behind > 0 { behind } else { h.rooms.len().max(1) };
+                                ui.label(
+                                    RichText::new(tn!(
+                                        n,
+                                        "Updating takes up to {minutes} minutes for 1 speaker. Speakers restart and music stops.",
+                                        "Updating takes up to {minutes} minutes for {n} speakers. Speakers restart and music stops."
+                                    ).replace("{minutes}", &update_minutes(n).to_string()))
+                                    .size(12.0)
+                                    .color(TEXT_FAINT()),
+                                );
+                            }
+                            Some(UpdateState::Progress(p)) | Some(UpdateState::Unfinished(p)) => {
+                                ui.label(
+                                    RichText::new(t!(
+                                        "{elapsed} minutes so far; it can take up to {minutes}.",
+                                        elapsed = p.waited / 60,
+                                        minutes = update_minutes(p.total)
+                                    ))
+                                    .size(12.0)
+                                    .color(TEXT_FAINT()),
+                                );
+                                for (name, step) in &p.steps {
+                                    let (word, c) = match step {
+                                        UpdateStep::Waiting => (t!("downloading"), TEXT_DIM()),
+                                        UpdateStep::Restarting => (t!("restarting"), ACCENT()),
+                                        UpdateStep::Done => (t!("updated"), GOOD()),
+                                        UpdateStep::NotStarted => (t!("not started"), BAD()),
+                                        UpdateStep::Declined => (t!("kept the old software"), BAD()),
+                                    };
+                                    ui.label(RichText::new(format!("{name}: {word}")).size(12.0).color(c));
+                                }
+                            }
+                            _ => {}
+                        }
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| match state {
                         Some(UpdateState::Available(_)) if !s.config.allow_update_install => {}

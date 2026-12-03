@@ -1060,3 +1060,11 @@ Move it closer to your router or to another speaker, then unplug it for ten seco
 None of the speakers in this system are answering. Check that your router is on and that this computer is on the same network, then restart the router if they still don't appear.	Ningún altavoz de este sistema responde. Comprueba que el router esté encendido y que este ordenador esté en la misma red; reinicia el router si siguen sin aparecer.
 These speakers are on different software versions ({versions}). They can behave oddly until they match; use Check for updates to bring them together.	Estos altavoces tienen versiones de software distintas ({versions}). Pueden comportarse de forma extraña hasta que coincidan; usa «Buscar actualizaciones» para igualarlas.
 {rooms}: restarted but is still on the old software, so the update didn't install. These speakers may not be able to take this release; check again later, or update them with the Sonos app.	{rooms}: se reinició pero sigue con el software anterior, así que la actualización no se instaló. Puede que estos altavoces no admitan esta versión; vuelve a comprobarlo más tarde o actualízalos con la app de Sonos.
+Updating takes up to {minutes} minutes for 1 speaker. Speakers restart and music stops.	La actualización tarda hasta {minutes} minutos para 1 altavoz. Los altavoces se reinician y la música se detiene.
+Updating takes up to {minutes} minutes for {n} speakers. Speakers restart and music stops.	La actualización tarda hasta {minutes} minutos para {n} altavoces. Los altavoces se reinician y la música se detiene.
+downloading	descargando
+kept the old software	conserva el software antiguo
+not started	no iniciada
+restarting	reiniciando
+updated	actualizado
+{elapsed} minutes so far; it can take up to {minutes}.	{elapsed} minutos hasta ahora; puede tardar hasta {minutes}.
