@@ -32,6 +32,9 @@ pub struct Mcp {
     refs: Arc<Mutex<HashMap<String, Item>>>,
     /// What each connected assistant (by session) follows for changes.
     subs: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
+    /// Have the speakers been asked how they're connected (cable or Wi-Fi)? Done once, the first
+    /// time `get_status` is called with rooms known, so `connection` fills in on a later call.
+    asked_connections: Arc<std::sync::atomic::AtomicBool>,
 }
 
 type ToolResult = Result<String, String>;
@@ -296,7 +299,7 @@ fn repeat_word(r: Repeat) -> &'static str {
 
 impl Mcp {
     pub fn new(b: Backend) -> Mcp {
-        Mcp { b, refs: Arc::new(Mutex::new(HashMap::new())), subs: Arc::new(Mutex::new(HashMap::new())) }
+        Mcp { b, refs: Arc::new(Mutex::new(HashMap::new())), subs: Arc::new(Mutex::new(HashMap::new())), asked_connections: Arc::new(std::sync::atomic::AtomicBool::new(false)) }
     }
 
     fn settings(&self) -> McpConfig {
@@ -575,6 +578,10 @@ impl Mcp {
         let int_arg = |k: &str| a.get(k).and_then(|v| v.as_f64()).map(|v| v.round() as i64);
         match name {
             "get_status" => {
+                let rooms_known = self.b.lock().households.iter().any(|h| !h.rooms.is_empty());
+                if rooms_known && !self.asked_connections.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    self.b.send(Cmd::CheckConnections);
+                }
                 let s = self.b.lock();
                 let phase = match s.phase {
                     Phase::Searching => "searching for speakers",
