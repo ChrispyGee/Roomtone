@@ -224,6 +224,12 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"room": room, "to_room": {"type": "string", "description": "The room to move the music to."}}, "required": ["to_room"]}),
             true,
         ),
+        (
+            "move_item",
+            "Change where an item sits in the Favorites or Playlists list, as numbered by list_favorites or list_playlists (from 1). The order is kept on this device only; the speakers' own order is not changed.",
+            json!({"type": "object", "properties": {"list": {"type": "string", "enum": ["favorites", "playlists"]}, "position": {"type": "integer", "minimum": 1}, "new_position": {"type": "integer", "minimum": 1}}, "required": ["list", "position", "new_position"]}),
+            true,
+        ),
         ("stop_play_along", "Stop a room playing along with a room in the other system.", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), true),
         ("ungroup_room", "Take a room out of its group so it plays on its own.", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), true),
         ("group_all", "Group every room in a room's system together.", json!({"type": "object", "properties": {"room": room}}), true),
@@ -484,10 +490,16 @@ impl Mcp {
         self.wait(Cmd::Browse(id.to_string()))?;
         let until = Instant::now() + Duration::from_secs(20);
         loop {
-            match self.b.lock().browse.get(id) {
-                Some(Browse::Ready(v)) => return Ok(v.clone()),
-                Some(Browse::Failed(e)) => return Err(e.clone()),
-                _ => {}
+            let state = {
+                let s = self.b.lock();
+                match s.browse.get(id) {
+                    Some(Browse::Ready(v)) => Some(Ok(crate::model::apply_item_order(s.config.item_order.get(id).map(|o| o.as_slice()).unwrap_or(&[]), v.clone()))),
+                    Some(Browse::Failed(e)) => Some(Err(e.clone())),
+                    _ => None,
+                }
+            };
+            if let Some(r) = state {
+                return r;
             }
             if Instant::now() > until {
                 return Err("The speakers are taking a while to answer; try again in a moment.".to_string());
@@ -977,6 +989,21 @@ impl Mcp {
                 let s = self.b.lock();
                 let name = |g: &str| s.find_group(g).map(|(h, x)| h.group_name(x)).unwrap_or_default();
                 Ok(format!("Moving the music from {} to {}", name(&from), name(&to)))
+            }
+            "move_item" => {
+                let container = match str_arg("list").as_deref() {
+                    Some("favorites") => "FV:2",
+                    Some("playlists") => "SQ:",
+                    _ => return Err("Which list: favorites or playlists?".into()),
+                };
+                let (from, to) = (int_arg("position").unwrap_or(0), int_arg("new_position").unwrap_or(0));
+                if from < 1 || to < 1 {
+                    return Err("Positions start at 1.".into());
+                }
+                self.use_system_of(a)?;
+                self.fetch(container)?;
+                self.wait(Cmd::MoveItem(container.to_string(), from as usize - 1, to as usize - 1))?;
+                Ok(format!("Moved item {from} to position {to}"))
             }
             "stop_play_along" => {
                 let (_, gid) = self.room(a)?;
@@ -1576,8 +1603,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 72);
-        assert_eq!(all, 69, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 73);
+        assert_eq!(all, 70, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1820,6 +1847,22 @@ mod unit {
         ok(&m, "save_queue_as_playlist", json!({"room": "Living Room", "name": "Test mix"}));
         ok(&m, "clear_queue", json!({"room": "Study"}));
         assert!(ok(&m, "get_queue", json!({"room": "Study"})).contains("empty"));
+    }
+
+    #[test]
+    fn favorites_can_be_rearranged_on_this_device() {
+        let m = link();
+        let before = ok(&m, "list_favorites", json!({}));
+        let first = before.lines().find(|l| l.contains("1.")).unwrap_or("").to_string();
+        assert!(tool(&m, "move_item", json!({"list": "favorites", "position": 0, "new_position": 2})).1, "positions start at 1");
+        ok(&m, "move_item", json!({"list": "favorites", "position": 1, "new_position": 3}));
+        let after = ok(&m, "list_favorites", json!({}));
+        assert_ne!(before, after);
+        assert!(m.b.lock().config.item_order.contains_key("FV:2"));
+        // Put it back.
+        ok(&m, "move_item", json!({"list": "favorites", "position": 3, "new_position": 1}));
+        assert_eq!(ok(&m, "list_favorites", json!({})), before, "{first}");
+        m.b.lock().config.item_order.clear();
     }
 
     #[test]

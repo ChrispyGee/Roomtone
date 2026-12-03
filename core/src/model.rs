@@ -497,6 +497,32 @@ pub struct Item {
     pub year: u32,
 }
 
+/// What identifies an item in a saved order: its title and address.
+pub fn item_key(i: &Item) -> String {
+    format!("{}\u{1f}{}", i.title, i.uri)
+}
+
+/// `items` in the order the person arranged them; anything not in `order` follows, as it came.
+pub fn apply_item_order(order: &[String], items: Vec<Item>) -> Vec<Item> {
+    if order.is_empty() {
+        return items;
+    }
+    let mut keyed: Vec<(usize, usize, Item)> = items.into_iter().enumerate().map(|(n, i)| (order.iter().position(|k| *k == item_key(&i)).unwrap_or(usize::MAX), n, i)).collect();
+    keyed.sort_by_key(|(rank, n, _)| (*rank, *n));
+    keyed.into_iter().map(|(_, _, i)| i).collect()
+}
+
+/// The saved order after moving the item at `from` to `to` in `shown` (the list as it is now shown).
+pub fn order_after_item_move(shown: &[Item], from: usize, to: usize) -> Option<Vec<String>> {
+    if from >= shown.len() || to >= shown.len() || from == to {
+        return None;
+    }
+    let mut keys: Vec<String> = shown.iter().map(item_key).collect();
+    let k = keys.remove(from);
+    keys.insert(to, k);
+    Some(keys)
+}
+
 impl Item {
     pub fn subtitle(&self) -> String {
         if !self.description.is_empty() {

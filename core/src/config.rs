@@ -534,6 +534,11 @@ pub struct Config {
     /// come after, in the speakers' own order.
     #[serde(default)]
     pub room_order: Vec<String>,
+    /// The order the person arranged Favorites ("FV:2") and Playlists ("SQ:") in: each item's
+    /// key (see `model::item_key`), first to last. Items not listed come after, in the speakers'
+    /// order. Kept on this device; the speakers' own order isn't changed.
+    #[serde(default)]
+    pub item_order: std::collections::HashMap<String, Vec<String>>,
 }
 
 fn default_volume_step() -> u8 {
@@ -581,6 +586,7 @@ impl Default for Config {
             allow_layout: false,
             remember_history: true,
             room_order: vec![],
+            item_order: Default::default(),
         }
     }
 }

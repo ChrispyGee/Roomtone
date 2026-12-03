@@ -606,6 +606,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::CheckService(_)
         | Cmd::LinkGroups(..)
         | Cmd::MovePlayback(..)
+        | Cmd::MoveItem(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)

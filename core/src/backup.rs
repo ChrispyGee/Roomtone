@@ -93,6 +93,8 @@ pub struct AppBackup {
     pub language: String,
     pub theme: String,
     pub speaker_events: bool,
+    /// The order Favorites and Playlists were arranged in (kept on the device, not on the speakers).
+    pub item_order: std::collections::HashMap<String, Vec<String>>,
 }
 
 /// What to include (when saving) or restore (when loading).
@@ -284,6 +286,7 @@ impl Backup {
                 language: cfg.language.clone(),
                 theme: cfg.theme.clone(),
                 speaker_events: cfg.speaker_events,
+                item_order: cfg.item_order.clone(),
             };
         }
         (b, notes)
@@ -531,6 +534,9 @@ impl Backup {
         // Only a backup that has an app part at all (not one saved without it) sets this.
         if !a.language.is_empty() || !a.theme.is_empty() {
             cfg.speaker_events = a.speaker_events;
+        }
+        for (k, v) in &a.item_order {
+            cfg.item_order.insert(k.clone(), v.clone());
         }
     }
 }
