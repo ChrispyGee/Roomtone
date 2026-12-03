@@ -564,7 +564,9 @@ fn check_updates(b: &Backend, hid: &str) -> UpdateState {
             b.lock().households.iter().find(|h| h.id == hid).map(|h| h.rooms.iter().filter(|r| r.version != "16.5").map(|r| r.name.clone()).collect()).unwrap_or_default();
         b.lock().update_behind.insert(hid.to_string(), if system == System::S2 { behind } else { vec![] });
         return match system {
-            System::S2 if !demo_current => UpdateState::Available(speaker::UpdateOffer { version: "86.4-62010".into(), url: "demo://update".into(), size: 190_000_000 }),
+            System::S2 if !demo_current => {
+                UpdateState::Available(speaker::UpdateOffer { manifest: String::new(), version: "86.4-62010".into(), url: "demo://update".into(), size: 190_000_000 })
+            }
             _ => UpdateState::UpToDate,
         };
     }
@@ -572,7 +574,21 @@ fn check_updates(b: &Backend, hid: &str) -> UpdateState {
         return UpdateState::Failed(crate::t!("That system isn't available right now").into());
     }
     // Every speaker is asked: one that has already been updated says nothing about one that hasn't.
-    let looks: Vec<UpdateLook> = ips.iter().map(|ip| UpdateLook { offer: speaker::check_for_update(ip), build: speaker::software_version(ip) }).collect();
+    // The build an older model is taken to can be earlier than the offer's: the manifest says which.
+    let mut manifests: HashMap<String, String> = HashMap::new();
+    let mut looks: Vec<UpdateLook> = vec![];
+    for ip in &ips {
+        let offer = speaker::check_for_update(ip);
+        let build = speaker::software_version(ip);
+        let goal = match (&offer, &build) {
+            (Ok(Some(o)), Some(have)) if !o.manifest.is_empty() => {
+                let text = manifests.entry(o.manifest.clone()).or_insert_with(|| crate::net::soap::get_text(&o.manifest).unwrap_or_default());
+                Some(goal_from_manifest(text, have, &o.version, system).0)
+            }
+            _ => None,
+        };
+        looks.push(UpdateLook { offer, build, goal });
+    }
     let (state, behind) = decide_update(system, looks);
     b.lock().update_behind.insert(hid.to_string(), behind.into_iter().filter_map(|i| names.get(i).cloned()).collect());
     state
@@ -582,6 +598,8 @@ fn check_updates(b: &Backend, hid: &str) -> UpdateState {
 struct UpdateLook {
     offer: Result<Option<speaker::UpdateOffer>, String>,
     build: Option<String>,
+    /// The build the manifest takes this speaker to, when it could be worked out.
+    goal: Option<String>,
 }
 
 /// From what every speaker of a system said: an update is available when any speaker was offered a
@@ -600,7 +618,8 @@ fn decide_update(system: System, looks: Vec<UpdateLook>) -> (UpdateState, Vec<us
             Ok(None) => asked += 1,
             Ok(Some(offer)) => {
                 asked += 1;
-                if offer.system() != system || look.build.as_deref().is_some_and(|v| build_reached(v, &offer.version)) {
+                let target = look.goal.as_deref().unwrap_or(&offer.version);
+                if offer.system() != system || look.build.as_deref().is_some_and(|v| build_reached(v, target)) {
                     continue;
                 }
                 behind.push(i);
@@ -638,6 +657,23 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
     }
     let total = rooms.len();
     b.lock().update_targets.insert(hid.to_string(), rooms.iter().map(|(_, ip, _)| ip.clone()).collect());
+    // Where each speaker should end up, from the manifest and the build it is on right now.
+    let manifest = if demo_mode || offer.manifest.is_empty() { String::new() } else { crate::net::soap::get_text(&offer.manifest).unwrap_or_default() };
+    let picked: Vec<(String, String)> = rooms
+        .iter()
+        .map(|(_, ip, _)| {
+            let own = (offer.version.clone(), offer.url.clone());
+            if demo_mode {
+                return own;
+            }
+            match speaker::software_version(ip).map(|start| goal_from_manifest(&manifest, &start, &offer.version, system)) {
+                Some((version, Some(url))) => (version, url),
+                Some((version, None)) => (version, offer.url.clone()),
+                None => own,
+            }
+        })
+        .collect();
+    b.lock().update_goals.insert(hid.to_string(), picked.iter().map(|(v, _)| v.clone()).collect());
     let mut failed = vec![];
     for (i, (uuid, ip, name)) in rooms.iter().enumerate() {
         b.lock().updates.insert(hid.to_string(), UpdateState::Installing(i, total));
@@ -647,7 +683,7 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
             if let Some(r) = b.lock().room_mut(uuid) {
                 r.version = "16.5".into();
             }
-        } else if let Err(e) = speaker::begin_update(ip, &offer.url) {
+        } else if let Err(e) = speaker::begin_update(ip, &picked[i].1) {
             failed.push(format!("{name} ({e})"));
         }
         thread::sleep(Duration::from_millis(300));
@@ -660,7 +696,7 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
         s.toast(crate::t!("Some speakers didn't take the update: {rooms}", rooms = failed.join("; ")), true);
     }
     s.toast(crate::t!("Update started. Speakers download it and restart one by one; they're back in about 10 minutes."), false);
-    UpdateState::Progress(UpdateProgress { version: offer.version.clone(), total, done: 0, restarting: 0, stuck: vec![] })
+    UpdateState::Progress(UpdateProgress { version: offer.version.clone(), total, done: 0, restarting: 0, stuck: vec![], declined: vec![] })
 }
 
 /// The build id of a build such as "98.0-82170" (`None`: not in that form). Only the id after
@@ -680,10 +716,49 @@ fn build_reached(build: &str, target: &str) -> bool {
     }
 }
 
-/// From one look at each room's software build (`None`: not answering): how many are on the
-/// new build (or newer), and how many aren't answering.
-fn tally(builds: &[Option<String>], target: &str) -> (usize, usize) {
-    (builds.iter().flatten().filter(|b| build_reached(b, target)).count(), builds.iter().filter(|b| b.is_none()).count())
+/// A version as it is ordered by the update service: major, minor, then the build id.
+fn version_key(v: &str) -> Option<(u64, u64, u64)> {
+    let (head, id) = v.trim().split_once('-')?;
+    let mut parts = head.split('.');
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, id.parse().ok()?))
+}
+
+/// The build an update should take a speaker that is on `start` to. The offer names the system's
+/// newest build (`header`), but the manifest lists, per model, the build each model is taken to,
+/// and an older model can end on an earlier one (seen: an offer of 98.1-83231 while the images for
+/// older models stop at 86.12-83150). Without the speaker's model id, the images that apply are the
+/// ones whose *from* range holds `start` and whose build is newer (by id) than `start`; the goal is
+/// the lowest of those and the offer's own build, with that image's download address (the offer's own
+/// address is for the system's newest build, and did nothing on speakers that image doesn't cover).
+/// That is an estimate: from some starting builds an
+/// image meant for another model also matches, and the goal then comes out lower than the speaker's
+/// real one (a speaker is shown as finished a step early; its real version is read again afterwards).
+/// Falls back to the offer's build.
+fn goal_from_manifest(manifest: &str, start: &str, header: &str, system: System) -> (String, Option<String>) {
+    let fallback = || (header.to_string(), None);
+    let (Some(start_key), Some(start_id)) = (version_key(start), build_id(start)) else { return fallback() };
+    let Ok(doc) = roxmltree::Document::parse(manifest) else { return fallback() };
+    let mut best = (build_id(header), header.to_string(), None::<String>);
+    for image in doc.descendants().filter(|n| n.tag_name().name() == "image") {
+        let Some(version) = image.attribute("version") else { continue };
+        if image.attribute("is_store").is_some() || image.text().is_none_or(|t| t.trim().is_empty()) {
+            continue;
+        }
+        let from_ok = image.attribute("fromver_min").and_then(version_key).is_none_or(|min| start_key >= min)
+            && image.attribute("fromver_max").and_then(version_key).is_none_or(|max| start_key <= max);
+        let Some(id) = build_id(version) else { continue };
+        // Never a build of the other generation (S1 and S2 software must not be mixed).
+        let same_generation = crate::net::discovery::system_from("", version) == system;
+        if from_ok && same_generation && id > start_id && best.0.is_none_or(|b| id < b) {
+            best = (Some(id), version.to_string(), image.text().map(|t| t.trim().to_string()).filter(|u| update_url_ok(u)));
+        }
+    }
+    (best.1, best.2)
+}
+
+/// An address the speakers may be told to download from: the maker's own update server only.
+fn update_url_ok(url: &str) -> bool {
+    url.starts_with("http://update-firmware.sonos.com/") || url.starts_with("https://update-firmware.sonos.com/")
 }
 
 /// Follow an update the speakers were told to install: look at each room's own software build
@@ -698,7 +773,22 @@ struct Timing {
 }
 
 fn track_update(b: &Backend, ctx: &Waker, hid: &str, version: &str, probe: &(dyn Fn(usize, usize, &str) -> Option<String> + Sync), timing: Timing) -> UpdateState {
+    track_update_to(b, ctx, hid, version, &[], probe, timing)
+}
+
+/// Like `track_update`, with the build each room is expected to reach (a room with none listed is
+/// expected to reach `version`).
+fn track_update_to(
+    b: &Backend,
+    ctx: &Waker,
+    hid: &str,
+    version: &str,
+    goals: &[String],
+    probe: &(dyn Fn(usize, usize, &str) -> Option<String> + Sync),
+    timing: Timing,
+) -> UpdateState {
     let Timing { every, give_up, stall_after } = timing;
+    let goal = |i: usize| goals.get(i).map_or(version, String::as_str);
     let (rooms, names): (Vec<String>, Vec<String>) = {
         let s = b.lock();
         match s.households.iter().find(|h| h.id == hid) {
@@ -713,12 +803,17 @@ fn track_update(b: &Backend, ctx: &Waker, hid: &str, version: &str, probe: &(dyn
     let total = rooms.len();
     let start = Instant::now();
     let mut seen_down = vec![false; total];
+    // The software each room had when following began, and when each room last came back after being down.
+    let mut first_build: Vec<Option<String>> = vec![None; total];
+    let mut back_at: Vec<Option<Instant>> = vec![None; total];
+    let mut was_down = vec![false; total];
     for round in 0.. {
         let builds: Vec<Option<String>> = thread::scope(|scope| {
             let looks: Vec<_> = rooms.iter().enumerate().map(|(i, ip)| scope.spawn(move || probe(round, i, ip))).collect();
             looks.into_iter().map(|l| l.join().unwrap_or(None)).collect()
         });
-        let (done, restarting) = tally(&builds, version);
+        let done = builds.iter().enumerate().filter(|(i, b)| b.as_deref().is_some_and(|b| build_reached(b, goal(*i)))).count();
+        let restarting = builds.iter().filter(|b| b.is_none()).count();
         // A speaker that answers on the old software and has never been seen restarting, a few
         // minutes after being sent the update, hasn't started it.
         for (i, build) in builds.iter().enumerate() {
@@ -727,13 +822,43 @@ fn track_update(b: &Backend, ctx: &Waker, hid: &str, version: &str, probe: &(dyn
             }
         }
         let stuck: Vec<String> = if start.elapsed() >= stall_after {
-            builds.iter().enumerate().filter(|(i, b)| !seen_down[*i] && b.as_deref().is_some_and(|v| !build_reached(v, version))).map(|(i, _)| names[i].clone()).collect()
+            builds.iter().enumerate().filter(|(i, b)| !seen_down[*i] && b.as_deref().is_some_and(|v| !build_reached(v, goal(*i)))).map(|(i, _)| names[i].clone()).collect()
         } else {
             vec![]
         };
-        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck };
+        for (i, build) in builds.iter().enumerate() {
+            match build {
+                None => {
+                    was_down[i] = true;
+                    back_at[i] = None;
+                }
+                Some(v) => {
+                    if first_build[i].is_none() {
+                        first_build[i] = Some(v.clone());
+                    }
+                    if was_down[i] {
+                        was_down[i] = false;
+                        back_at[i] = Some(Instant::now());
+                    }
+                }
+            }
+        }
+        // A room that restarted and, a few minutes later, is back on exactly the software it began
+        // with took the request but didn't install it.
+        let declined_ix: Vec<usize> = (0..total)
+            .filter(|&i| match (&builds[i], &first_build[i], back_at[i]) {
+                (Some(now), Some(first), Some(at)) => now == first && !build_reached(now, goal(i)) && at.elapsed() >= stall_after,
+                _ => false,
+            })
+            .collect();
+        let declined: Vec<String> = declined_ix.iter().map(|&i| names[i].clone()).collect();
+        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck, declined };
         if done == total {
             return UpdateState::Finished(version.to_string());
+        }
+        // Nothing left that could still finish: every room is either on the new software or has declined it.
+        if done + declined_ix.len() == total && !declined_ix.is_empty() {
+            return UpdateState::Unfinished(progress);
         }
         if start.elapsed() >= give_up {
             return UpdateState::Unfinished(progress);
@@ -762,7 +887,21 @@ fn follow_update(b: &Backend, ctx: &Waker, hid: &str, version: &str) -> UpdateSt
         track_update(b, ctx, hid, version, &demo, Timing { every: Duration::from_millis(400), give_up: Duration::from_secs(60), stall_after: Duration::from_secs(3600) })
     } else {
         let real = |_round: usize, _i: usize, ip: &str| speaker::software_version(ip);
-        track_update(b, ctx, hid, version, &real, Timing { every: Duration::from_secs(5), give_up: Duration::from_secs(45 * 60), stall_after: Duration::from_secs(3 * 60) })
+        let goals = b.lock().update_goals.get(hid).cloned().unwrap_or_default();
+        // What to say it reached: the one build all the speakers are going to, else the offer's.
+        let shown = match goals.first() {
+            Some(first) if goals.iter().all(|g| g == first) => first.clone(),
+            _ => version.to_string(),
+        };
+        track_update_to(
+            b,
+            ctx,
+            hid,
+            &shown,
+            &goals,
+            &real,
+            Timing { every: Duration::from_secs(5), give_up: Duration::from_secs(45 * 60), stall_after: Duration::from_secs(3 * 60) },
+        )
     };
     if let UpdateState::Finished(v) = &state {
         if demo_mode {
@@ -5411,13 +5550,6 @@ mod unit {
     }
 
     #[test]
-    fn the_tally_counts_new_builds_and_silent_rooms() {
-        let b = |s: &str| Some(s.to_string());
-        assert_eq!(tally(&[b("98.0-82170"), b("65.1-21040"), None, b("98.0-82170")], "98.0-82170"), (2, 1));
-        assert_eq!(tally(&[], "98.0-82170"), (0, 0));
-    }
-
-    #[test]
     fn a_newer_build_than_offered_counts_as_done() {
         assert!(build_reached("98.0-82170", "98.0-82170"));
         assert!(build_reached("98.1-82500", "98.0-82170"), "taken further by another controller");
@@ -5532,6 +5664,116 @@ mod unit {
     }
 
     #[test]
+    fn a_speaker_that_restarts_but_keeps_its_old_software_is_reported_as_declined() {
+        let b = demo_backend();
+        let (hid, names): (String, Vec<String>) = {
+            let s = b.lock();
+            (s.households[0].id.clone(), s.households[0].rooms.iter().map(|r| r.name.clone()).collect())
+        };
+        // Every room is down for a moment (a quick restart) and comes back on the old build.
+        let probe = |round: usize, _: usize, _: &str| -> Option<String> {
+            if round == 1 {
+                None
+            } else {
+                Some("old".to_string())
+            }
+        };
+        match track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_secs(5), stall_after: Duration::from_millis(30) },
+        ) {
+            UpdateState::Unfinished(p) => {
+                assert_eq!(p.declined, names, "all rooms named, and following stopped without waiting for the give-up time");
+                assert!(p.stuck.is_empty());
+            }
+            other => panic!("expected Unfinished, got {other:?}"),
+        }
+        // A room that comes back on a newer build is not declined, and one that was never down is not either.
+        let probe2 = |round: usize, i: usize, _: &str| -> Option<String> {
+            match (i, round) {
+                (0, 1) => None,
+                (0, _) if round > 1 => Some("new".to_string()),
+                _ => Some("old".to_string()),
+            }
+        };
+        if let UpdateState::Unfinished(p) = track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe2,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_millis(200), stall_after: Duration::from_millis(30) },
+        ) {
+            assert!(!p.declined.contains(&names[0]), "the room that updated isn't declined: {p:?}");
+        }
+    }
+
+    #[test]
+    fn a_speaker_on_the_build_its_manifest_gives_it_is_up_to_date() {
+        let at_goal = UpdateLook {
+            offer: Ok(Some(speaker::UpdateOffer { manifest: String::new(), version: "98.1-83231".into(), url: "http://u".into(), size: 0 })),
+            build: Some("86.12-83150".into()),
+            goal: Some("86.12-83150".into()),
+        };
+        assert!(matches!(decide_update(System::S2, vec![at_goal]).0, UpdateState::UpToDate), "the offer's newest build is not one this speaker can reach");
+        let behind = UpdateLook {
+            offer: Ok(Some(speaker::UpdateOffer { manifest: String::new(), version: "98.1-83231".into(), url: "http://u".into(), size: 0 })),
+            build: Some("86.11-82170".into()),
+            goal: Some("86.12-83150".into()),
+        };
+        assert!(matches!(decide_update(System::S2, vec![behind]).0, UpdateState::Available(_)));
+    }
+
+    #[test]
+    fn a_speakers_goal_comes_from_the_manifest_not_just_the_offers_header() {
+        // The shape of a real manifest (trimmed): the offer names 98.1-83231, but no image installs it, and the
+        // newest image for the older models is 86.12-83150, which needs 73.0-42060 or newer to start from.
+        let manifest = r#"<update_manifest system_version="98.1-83231" swgen="2"><update_list>
+            <image model="8" fromver_min="57.19-46310" fromver_max="57.99-99999" version="86.12-83150">http://x/a</image>
+            <image model="8" fromver_min="73.0-42060" version="86.12-83150">http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150</image>
+            <image model="12" fromver_min="73.0-42060" version="86.12-83150">http://x/a</image>
+            <image model="3" fromver_min="64.3-21160" fromver_max="90.0-67299" version="90.0-67300">http://x/b</image>
+            <image model="10" version="82.3-60160" is_store="1">https://store</image>
+            <image model="13" fromver_max="57.5-87009" version="57.5-87010">http://x/c</image>
+        </update_list></update_manifest>"#;
+        assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).0, "86.12-83150", "an older model ends on its own newest image");
+        assert_eq!(goal_from_manifest(manifest, "86.12-83150", "98.1-83231", System::S2).0, "98.1-83231", "nothing newer applies: the offer's build");
+        assert_eq!(
+            goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).1.as_deref(),
+            Some("http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150"),
+            "the image's own address is the one to send"
+        );
+        assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S1), ("98.1-83231".to_string(), None), "an S2 image is never picked for an S1 system");
+        assert_eq!(goal_from_manifest("not xml", "86.11-82170", "98.1-83231", System::S2).0, "98.1-83231", "an unreadable manifest falls back");
+        assert_eq!(goal_from_manifest(manifest, "unknown", "98.1-83231", System::S2).0, "98.1-83231");
+    }
+
+    #[test]
+    fn an_update_that_ends_below_the_offers_build_still_counts_as_finished() {
+        let b = demo_backend();
+        let hid = b.lock().households[0].id.clone();
+        let n = b.lock().households[0].rooms.len();
+        // Every room restarts once and reports 86.12-83150, though the offer was 98.1-83231.
+        let probe = |round: usize, _: usize, _: &str| -> Option<String> {
+            match round {
+                0 => Some("86.11-82170".to_string()),
+                1 => None,
+                _ => Some("86.12-83150".to_string()),
+            }
+        };
+        let goals = vec!["86.12-83150".to_string(); n];
+        let timing = Timing { every: Duration::from_millis(5), give_up: Duration::from_secs(5), stall_after: Duration::from_secs(3600) };
+        assert!(matches!(track_update_to(&b, &Waker::none(), &hid, "86.12-83150", &goals, &probe, timing), UpdateState::Finished(v) if v == "86.12-83150"));
+        // Judged against the offer's header it never would be.
+        let timing = Timing { every: Duration::from_millis(5), give_up: Duration::from_millis(60), stall_after: Duration::from_secs(3600) };
+        assert!(matches!(track_update(&b, &Waker::none(), &hid, "98.1-83231", &probe, timing), UpdateState::Unfinished(_)));
+    }
+
+    #[test]
     fn a_reset_speaker_that_joined_a_listed_system_is_not_listed_twice() {
         let b = demo_backend();
         let mut s = b.lock();
@@ -5635,8 +5877,11 @@ mod unit {
 
     fn look(offer: Result<Option<&str>, &str>, build: Option<&str>) -> UpdateLook {
         UpdateLook {
-            offer: offer.map(|o| o.map(|v| speaker::UpdateOffer { version: v.into(), url: "http://example/update".into(), size: 0 })).map_err(|e| e.to_string()),
+            offer: offer
+                .map(|o| o.map(|v| speaker::UpdateOffer { manifest: String::new(), version: v.into(), url: "http://example/update".into(), size: 0 }))
+                .map_err(|e| e.to_string()),
             build: build.map(String::from),
+            goal: None,
         }
     }
 

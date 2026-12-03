@@ -861,6 +861,8 @@ pub struct AppState {
     pub year_lookups_left: usize,
     /// The speakers (by address) an update was sent to, by system: only these are followed and counted.
     pub update_targets: HashMap<String, Vec<String>>,
+    /// For each of those speakers, the software build an update is expected to take it to.
+    pub update_goals: HashMap<String, Vec<String>>,
     /// What the *Can it move to S2?* look found, by system.
     pub s2: HashMap<String, S2State>,
     /// The latest *Can't find my speakers?* check.
@@ -898,6 +900,10 @@ pub struct UpdateProgress {
     /// Rooms that were sent the update but haven't started it: still answering on the old software
     /// and never seen restarting after a few minutes (a speaker that isn't registered can ignore it).
     pub stuck: Vec<String>,
+    /// Rooms that restarted after being sent the update and came back on the software they had
+    /// before, a few minutes ago: they took the request but didn't install it (the release may not
+    /// be one they can run).
+    pub declined: Vec<String>,
 }
 
 /// A sign-in to a streaming service in progress.
@@ -962,6 +968,7 @@ impl Default for AppState {
             year_lookups: HashMap::new(),
             year_lookups_left: 0,
             update_targets: HashMap::new(),
+            update_goals: HashMap::new(),
             s2: HashMap::new(),
             diagnosis: None,
             connections: HashMap::new(),

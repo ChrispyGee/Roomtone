@@ -153,6 +153,7 @@ mod tests {
         include_str!("backend.rs"),
         include_str!("model.rs"),
         include_str!("demo.rs"),
+        include_str!("status.rs"),
         include_str!("sources/mod.rs"),
         include_str!("../../src/ui/mod.rs"),
         include_str!("../../src/ui/pages.rs"),
