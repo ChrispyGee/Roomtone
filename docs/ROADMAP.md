@@ -114,7 +114,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 **Wave 1: surface and verify what exists**
 
 22. **Home-theatre controls on every screen (experimental).** The core already reads and sets sub, surround levels, height, lip-sync and the Trueplay switch (item 11). Check the desktop window shows them all, in the same words as the phones, and keep the *untried on real hardware* label until someone with a soundbar reports. Thread asks: centre and surround level, left/right surround balance, switching a surround pair between surround and stereo, a real equaliser.
-23. **Lip-sync beyond soundbars (research first).** `audio_delay` is only offered where the model is a soundbar. People ask for it on a Port feeding an AV receiver. Find out whether a Port or Amp answers `AudioDelay`; if it doesn't, drop this.
+23. **Lip-sync beyond soundbars (research first).** `audio_delay` is only offered where the model is a soundbar. People ask for it on a Port feeding an AV receiver. **Checked 2026-12-03 (read-only): an S1 Connect:Amp answers `GetEQ AudioDelay` with a UPnP error, so S1 Amps don't offer it.** Still to find out for an S2 Port or Amp; needs someone with one to run `get_sound` and report. Until then it stays soundbar-only; if a Port or Amp refuses it too, drop this.
 
 **Wave 2: new playback features, S1 and S2 alike**
 
