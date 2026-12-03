@@ -152,6 +152,7 @@ fn lyrics_text(l: &crate::lyrics::Lyrics) -> String {
 fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
     let room = json!({"type": "string", "description": "Room name (e.g. \"Kitchen\"). Leave out to use the room selected in the app."});
     vec![
+        ("get_update_status", "Where each system's software update stands, as data: not checked, checking, up to date, available (with the version, the speakers that need it and how long it can take), installing, updating (each speaker's own step and the minutes so far), finished, not finished or failed. Read-only; it doesn't ask the speakers anything (use check_for_updates to look for an update).", json!({"type": "object", "properties": {}}), false),
         ("get_health", "How each system's speakers are doing: whether each answers (and how long ago), wired or wireless, software version, software versions that differ within a system, and a plain thing to try where something looks wrong. Read-only; nothing is asked of the speakers beyond what Roomtone already polls.", json!({"type": "object", "properties": {}}), false),
         ("get_status", "Every system (S1 and S2), its rooms, how they're grouped and what each group is playing, with volumes.", json!({"type": "object", "properties": {}}), false),
         ("now_playing", "What a room is playing right now: title, artist, album, source, position and play mode.", json!({"type": "object", "properties": {"room": room}}), false),
@@ -602,6 +603,54 @@ impl Mcp {
         let bool_arg = |k: &str| a.get(k).and_then(|v| v.as_bool());
         let int_arg = |k: &str| a.get(k).and_then(|v| v.as_f64()).map(|v| v.round() as i64);
         match name {
+            "get_update_status" => {
+                let s = self.b.lock();
+                let step = |st: &UpdateStep| match st {
+                    UpdateStep::Waiting => "downloading",
+                    UpdateStep::Restarting => "restarting",
+                    UpdateStep::Done => "updated",
+                    UpdateStep::NotStarted => "not started",
+                    UpdateStep::Declined => "kept the old software",
+                };
+                let systems: Vec<Value> = s
+                    .households
+                    .iter()
+                    .map(|h| {
+                        let behind = s.update_behind.get(&h.id).cloned().unwrap_or_default();
+                        let n = if behind.is_empty() { h.rooms.len().max(1) } else { behind.len() };
+                        let mut o = json!({"system": h.system.label(), "rooms": h.rooms.iter().map(|r| r.name.clone()).collect::<Vec<_>>()});
+                        let (state, extra) = match s.updates.get(&h.id) {
+                            None => ("not_checked", json!({})),
+                            Some(UpdateState::Checking) => ("checking", json!({})),
+                            Some(UpdateState::UpToDate) => ("up_to_date", json!({})),
+                            Some(UpdateState::Available(offer)) => {
+                                ("available", json!({"version": offer.version, "size_mb": offer.size / 1_000_000, "needed_by": behind, "estimate_minutes": update_minutes(n)}))
+                            }
+                            Some(UpdateState::Installing(done, total)) => ("installing", json!({"sent": done, "of": total})),
+                            Some(UpdateState::Progress(p)) | Some(UpdateState::Unfinished(p)) => {
+                                let st = if matches!(s.updates.get(&h.id), Some(UpdateState::Unfinished(_))) { "unfinished" } else { "updating" };
+                                (
+                                    st,
+                                    json!({
+                                        "version": p.version, "done": p.done, "total": p.total, "restarting": p.restarting,
+                                        "minutes_so_far": p.waited / 60, "estimate_minutes": update_minutes(p.total),
+                                        "not_started": p.stuck, "kept_old_software": p.declined,
+                                        "speakers": p.steps.iter().map(|(r, st)| json!({"room": r, "step": step(st)})).collect::<Vec<_>>(),
+                                    }),
+                                )
+                            }
+                            Some(UpdateState::Finished(v)) => ("finished", json!({"version": v})),
+                            Some(UpdateState::Failed(e)) => ("failed", json!({"error": e})),
+                        };
+                        o["state"] = json!(state);
+                        if let (Some(a), Some(b)) = (o.as_object_mut(), extra.as_object()) {
+                            a.extend(b.clone());
+                        }
+                        o
+                    })
+                    .collect();
+                Ok(serde_json::to_string_pretty(&json!({"systems": systems})).unwrap_or_default())
+            }
             "get_health" => {
                 let rooms_known = self.b.lock().households.iter().any(|h| !h.rooms.is_empty());
                 if rooms_known && !self.asked_connections.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -1695,8 +1744,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 75);
-        assert_eq!(all, 72, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 76);
+        assert_eq!(all, 73, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1706,7 +1755,7 @@ mod unit {
         }
         m.b.lock().config.mcp.allow_control = false;
         let look = rpc(&m, 2, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
-        assert_eq!(look.len(), 23);
+        assert_eq!(look.len(), 24);
         assert!(look.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
         let (text, err) = tool(&m, "playback", json!({"action": "pause"}));
         assert!(err && text.contains("only lets assistants look"));
@@ -2215,6 +2264,32 @@ mod unit {
         let health: Value = serde_json::from_str(&ok(&m, "get_health", json!({}))).unwrap();
         let first = &health["systems"][0]["rooms"][0];
         assert!(first["name"].is_string() && first["responding"].is_boolean() && first["what_to_try"].is_array(), "{health}");
+        // The update status is data, and says how long an available update can take.
+        let up: Value = serde_json::from_str(&ok(&m, "get_update_status", json!({}))).unwrap();
+        assert!(up["systems"][0]["state"].is_string() && up["systems"][0]["rooms"].is_array(), "{up}");
+        {
+            let mut st = m.b.lock();
+            let hid = st.households[0].id.clone();
+            let name = st.households[0].rooms[0].name.clone();
+            st.updates.insert(
+                hid,
+                UpdateState::Progress(UpdateProgress {
+                    version: "9.9".into(),
+                    total: 1,
+                    done: 0,
+                    restarting: 1,
+                    stuck: vec![],
+                    declined: vec![],
+                    steps: vec![(name, UpdateStep::Restarting)],
+                    waited: 125,
+                }),
+            );
+        }
+        let up: Value = serde_json::from_str(&ok(&m, "get_update_status", json!({}))).unwrap();
+        assert_eq!(up["systems"][0]["state"], "updating");
+        assert_eq!(up["systems"][0]["minutes_so_far"], 2);
+        assert_eq!(up["systems"][0]["estimate_minutes"], 10);
+        assert_eq!(up["systems"][0]["speakers"][0]["step"], "restarting");
         let report = ok(&m, "diagnose_network", json!({}));
         assert!(!report.is_empty(), "the report says something");
         // Scenes can be made and removed (in the saved-items group), and are then listed and done.
