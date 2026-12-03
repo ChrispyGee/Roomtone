@@ -614,7 +614,15 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::SetContrast(_)
         | Cmd::SetMenuBar(..)
         | Cmd::SetTheme(_) => {}
-        Cmd::AddFolder(_) | Cmd::RemoveFolder(_) | Cmd::Rescan | Cmd::AddStation(_) | Cmd::RemoveStation(_) | Cmd::Subscribe(_) | Cmd::Unsubscribe(_) | Cmd::SetService(..) => {}
+        Cmd::AddFolder(_)
+        | Cmd::RemoveFolder(_)
+        | Cmd::Rescan
+        | Cmd::AddStation(_)
+        | Cmd::RemoveStation(_)
+        | Cmd::Subscribe(_)
+        | Cmd::Unsubscribe(_)
+        | Cmd::SetService(..)
+        | Cmd::HideService(..) => {}
         Cmd::PlayItem(gid, item, how) => {
             if item.is_stream() {
                 let now = match item.uri.strip_prefix("demo-radio:") {

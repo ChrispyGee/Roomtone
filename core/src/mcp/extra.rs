@@ -257,7 +257,7 @@ impl Mcp {
         if s.config.service_on("archive") {
             out.push(cat("IA:FEATURED", "Internet Archive", "Free concerts and recordings"));
         }
-        for a in &s.config.accounts {
+        for a in s.config.accounts.iter().filter(|a| !s.config.service_hidden(a.sid)) {
             out.push(cat(&format!("SVC:{}/", a.sid), &a.name, "Connected streaming service"));
         }
         out
@@ -295,7 +295,8 @@ impl Mcp {
                 } else {
                     "ready to connect (sign in from Roomtone's Settings › Services)"
                 };
-                format!("{}: {state}", svc.name)
+                let hidden = if svc.sid != 0 && s.config.service_hidden(svc.sid) { " (hidden from lists and search)" } else { "" };
+                format!("{}: {state}{hidden}", svc.name)
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -305,8 +306,10 @@ impl Mcp {
     /// The other services the system offers (BBC Sounds, Audible, TuneIn...), which can be connected
     /// from Roomtone's Settings › Services.
     fn more_services_status(&self, s: &AppState) -> String {
-        let extras = crate::sources::extra_services(&s.music_services);
-        if extras.is_empty() {
+        let all_extras = crate::sources::extra_services(&s.music_services);
+        let hidden: Vec<&str> = all_extras.iter().filter(|m| s.config.service_hidden(m.sid)).map(|m| m.name.as_str()).collect();
+        let extras: Vec<_> = all_extras.into_iter().filter(|m| !s.config.service_hidden(m.sid)).collect();
+        if extras.is_empty() && hidden.is_empty() {
             return String::new();
         }
         let (on, off): (Vec<_>, Vec<_>) = extras.iter().partition(|m| s.config.account(m.sid).is_some());
@@ -318,6 +321,9 @@ impl Mcp {
             out.push_str(&format!("\n  connected: {}", names(&on)));
         }
         out.push_str(&format!("\n  not connected (connect from Roomtone's Settings › Services; a service may not allow apps other than the speaker maker's): {}", names(&off)));
+        if !hidden.is_empty() {
+            out.push_str(&format!("\n  hidden by the person (Settings › Services › Show hidden services): {}", hidden.join(", ")));
+        }
         out
     }
 

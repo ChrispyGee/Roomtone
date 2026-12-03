@@ -82,7 +82,7 @@ pub fn source_label(id: &str) -> &'static str {
 /// Is this source switched on (the speakers' own lists always are)?
 pub fn enabled(config: &Config, id: &str) -> bool {
     if let Some(sid) = id.strip_prefix("svc:").and_then(|x| x.parse::<u32>().ok()) {
-        return config.account(sid).is_some();
+        return config.account(sid).is_some() && !config.service_hidden(sid);
     }
     match id {
         "local" | "radio" | "podcasts" | "archive" => config.service_on(id),
@@ -345,6 +345,15 @@ mod unit {
         c.accounts.push(crate::config::Account { sid: 9, name: "Spotify".into(), ..Default::default() });
         assert!(enabled(&c, "svc:9"));
         assert!(all_search_sources(&c).contains(&"svc:9".to_string()));
+        c.hidden_services.push(9);
+        assert!(!enabled(&c, "svc:9"), "a hidden service is left out of search");
+        assert!(c.account(9).is_some(), "but it stays connected");
+    }
+
+    #[test]
+    fn old_saved_settings_have_no_hidden_services() {
+        let c: Config = serde_json::from_str(r#"{"folders": []}"#).unwrap();
+        assert!(c.hidden_services.is_empty());
     }
 
     #[test]

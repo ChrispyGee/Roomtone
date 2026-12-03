@@ -111,6 +111,8 @@ pub struct App {
     scan_text: String,
     /// The box that narrows the *More services* list.
     more_filter: String,
+    /// Whether Settings › Services lists the services the person hid.
+    show_hidden_services: bool,
     /// Albums already sent for a year look-up this run.
     years_asked: std::collections::HashSet<String>,
     /// Albums sent for a year look-up since the last time none were waiting (for the progress bar).
@@ -284,6 +286,7 @@ impl App {
             search_year: String::new(),
             scan_text: String::new(),
             more_filter: String::new(),
+            show_hidden_services: false,
             years_asked: Default::default(),
             years_total: 0,
             station_editor: None,

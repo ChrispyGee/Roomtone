@@ -1068,3 +1068,8 @@ not started	non avviato
 restarting	riavvio in corso
 updated	aggiornato
 {elapsed} minutes so far; it can take up to {minutes}.	{elapsed} minuti finora; può richiedere fino a {minutes}.
+Hidden	Nascosto
+Hide	Nascondi
+Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Nascondere lo toglie solo dalle tue liste e dalla ricerca. Non esce da nessun account e i preferiti che hai salvato da lì si riproducono ancora.
+Show 1 hidden service	Mostra 1 servizio nascosto
+Show {n} hidden services	Mostra {n} servizi nascosti

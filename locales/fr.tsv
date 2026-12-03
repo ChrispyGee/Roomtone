@@ -1068,3 +1068,8 @@ not started	pas démarrée
 restarting	redémarre
 updated	mise à jour
 {elapsed} minutes so far; it can take up to {minutes}.	{elapsed} minutes écoulées ; cela peut prendre jusqu'à {minutes}.
+Hidden	Masqué
+Hide	Masquer
+Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Masquer le retire seulement de tes listes et de la recherche. Rien n'est déconnecté, et les favoris que tu en as enregistrés se lisent toujours.
+Show 1 hidden service	Afficher 1 service masqué
+Show {n} hidden services	Afficher {n} services masqués

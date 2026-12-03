@@ -794,8 +794,13 @@ impl App {
             ui.add_space(10.0);
             return;
         }
-        let mut cards: Vec<(String, String, String, Icon)> =
-            s.config.accounts.iter().map(|a| (format!("SVC:{}/", a.sid), a.name.clone(), t!("Browse playlists, albums, artists and more").to_string(), Icon::Services)).collect();
+        let mut cards: Vec<(String, String, String, Icon)> = s
+            .config
+            .accounts
+            .iter()
+            .filter(|a| !s.config.service_hidden(a.sid))
+            .map(|a| (format!("SVC:{}/", a.sid), a.name.clone(), t!("Browse playlists, albums, artists and more").to_string(), Icon::Services))
+            .collect();
         cards.extend(fav_cards);
         self.category_cards(ui, &cards);
         ui.add_space(10.0);
@@ -1884,11 +1889,18 @@ impl App {
         ui.add(egui::TextEdit::singleline(&mut self.more_filter).hint_text(t!("Find a service")).desired_width(240.0).margin(vec2(10.0, 7.0)));
         ui.add_space(8.0);
         let f = self.more_filter.trim().to_lowercase();
+        let hidden_count = extras.iter().filter(|m| s.config.service_hidden(m.sid)).count();
+        if hidden_count > 0 || self.show_hidden_services {
+            ui.checkbox(&mut self.show_hidden_services, tn!(hidden_count, "Show 1 hidden service", "Show {n} hidden services"));
+            ui.add_space(6.0);
+        }
+        let show_hidden = self.show_hidden_services;
         let mut shown = 0;
         // Connected ones first, then the rest by name.
         let mut ordered: Vec<&crate::sources::smapi::MusicService> = extras.iter().copied().filter(|m| s.config.account(m.sid).is_some()).collect();
         ordered.extend(extras.iter().copied().filter(|m| s.config.account(m.sid).is_none()));
-        for svc in ordered.into_iter().filter(|m| f.is_empty() || m.name.to_lowercase().contains(&f)) {
+        for svc in ordered.into_iter().filter(|m| (show_hidden || !s.config.service_hidden(m.sid)) && (f.is_empty() || m.name.to_lowercase().contains(&f))) {
+            let is_hidden = s.config.service_hidden(svc.sid);
             shown += 1;
             let account = s.config.account(svc.sid).cloned();
             card_frame().show(ui, |ui| {
@@ -1897,9 +1909,12 @@ impl App {
                     service_badge(ui, &svc.name, account.is_some());
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&svc.name).size(15.0).color(TEXT()));
+                            ui.label(RichText::new(&svc.name).size(15.0).color(if is_hidden { TEXT_DIM() } else { TEXT() }));
                             if account.is_some() {
                                 chip(ui, t!("Connected"), GOOD());
+                            }
+                            if is_hidden {
+                                chip(ui, t!("Hidden"), TEXT_FAINT());
                             }
                             chip(
                                 ui,
@@ -1914,6 +1929,12 @@ impl App {
                         if let Some(result) = account.as_ref().and_then(|a| s.service_checks.get(&a.sid)).filter(|r| !r.is_empty()) {
                             let failed = result.starts_with('!');
                             ui.add(egui::Label::new(RichText::new(result.trim_start_matches('!')).size(11.5).color(if failed { BAD() } else { GOOD() })).wrap());
+                        }
+                        let hide = ui
+                            .add(egui::Button::new(RichText::new(if is_hidden { t!("Show") } else { t!("Hide") }).size(12.0).color(TEXT_DIM())).frame(false))
+                            .on_hover_text(t!("Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play."));
+                        if hide.clicked() {
+                            self.send(Cmd::HideService(svc.sid, !is_hidden));
                         }
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| match &account {

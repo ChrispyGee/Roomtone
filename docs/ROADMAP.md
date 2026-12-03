@@ -131,7 +131,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 
 **Wave 4: reach**
 
-31. **Hide sources you don't use** (Sonos Radio and other services), per system.
+31. **Hide sources you don't use (built in December 2026 on the desktop: unit tests and a demo picture of the list; not tried on real speakers; phone page not built).** *Hide* on each service in *More services* (Sonos Radio, which refuses third-party sign-in, is the usual one); hidden services leave that list, Music Library, Search and the assistant's lists. Still to do: one list per system (the app reads one system's service list today), hiding the eight named services and the free sources' cards from the list itself, backups, and an assistant tool to hide (read-only for now).
 32. **Scenes as Shortcuts and Control Center actions** on iOS and Android (the phone roadmap holds the work); the desktop part is a command-line and assistant parity check.
 33. **Say what the desktop app offers.** Sonos's Mac app is described as unmaintained in the thread. A README and store-listing section on the maintained desktop app; no code. Keep to one honest post if announced on r/sonos (its rules forbid repeatedly promoting third-party controllers).
 
