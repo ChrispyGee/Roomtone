@@ -32,6 +32,9 @@ pub struct Mcp {
     refs: Arc<Mutex<HashMap<String, Item>>>,
     /// What each connected assistant (by session) follows for changes.
     subs: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
+    /// Have the speakers been asked how they're connected (cable or Wi-Fi)? Done once, the first
+    /// time `get_status` is called with rooms known, so `connection` fills in on a later call.
+    asked_connections: Arc<std::sync::atomic::AtomicBool>,
 }
 
 type ToolResult = Result<String, String>;
@@ -266,15 +269,15 @@ fn sound_json(g: &Group) -> Value {
     json!({"labels": q.labels(), "lossless": q.lossless})
 }
 
-/// One room as an assistant sees it: name, model, software version, how it's connected (when
-/// known), volume and whether it answers.
+/// One room as an assistant sees it: name, model, software version, network address, how it's
+/// connected (when known), volume and whether it answers.
 fn room_json(s: &AppState, r: &Room) -> Value {
     let connection = match s.connections.get(&r.uuid) {
         Some(crate::status::Connection::Wired) => Some("wired"),
         Some(crate::status::Connection::Wireless) => Some("wireless"),
         _ => None,
     };
-    json!({"name": r.name, "model": r.model, "software": r.version, "connection": connection, "volume": r.volume, "muted": r.muted, "responding": r.online})
+    json!({"name": r.name, "model": r.model, "software": r.version, "ip": r.ip, "connection": connection, "volume": r.volume, "muted": r.muted, "responding": r.online})
 }
 
 fn transport_word(t: Transport) -> &'static str {
@@ -296,7 +299,7 @@ fn repeat_word(r: Repeat) -> &'static str {
 
 impl Mcp {
     pub fn new(b: Backend) -> Mcp {
-        Mcp { b, refs: Arc::new(Mutex::new(HashMap::new())), subs: Arc::new(Mutex::new(HashMap::new())) }
+        Mcp { b, refs: Arc::new(Mutex::new(HashMap::new())), subs: Arc::new(Mutex::new(HashMap::new())), asked_connections: Arc::new(std::sync::atomic::AtomicBool::new(false)) }
     }
 
     fn settings(&self) -> McpConfig {
@@ -575,6 +578,10 @@ impl Mcp {
         let int_arg = |k: &str| a.get(k).and_then(|v| v.as_f64()).map(|v| v.round() as i64);
         match name {
             "get_status" => {
+                let rooms_known = self.b.lock().households.iter().any(|h| !h.rooms.is_empty());
+                if rooms_known && !self.asked_connections.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    self.b.send(Cmd::CheckConnections);
+                }
                 let s = self.b.lock();
                 let phase = match s.phase {
                     Phase::Searching => "searching for speakers",
@@ -1574,6 +1581,8 @@ mod unit {
         let m = link();
         let status: Value = serde_json::from_str(&ok(&m, "get_status", json!({}))).unwrap();
         assert_eq!(status["systems"].as_array().unwrap().len(), 2);
+        let rooms = status["systems"][0]["rooms"].as_array().unwrap();
+        assert!(rooms.iter().all(|r| r["ip"].is_string()), "every room lists its address: {rooms:?}");
         let before = ok(&m, "now_playing", json!({"room": "Living Room"}));
         ok(&m, "playback", json!({"room": "Living Room", "action": "next"}));
         assert_ne!(ok(&m, "now_playing", json!({"room": "Living Room"})), before);
