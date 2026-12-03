@@ -116,6 +116,8 @@ pub enum Cmd {
     Unlink(String),
     /// Move an item in Favorites ("FV:2") or Playlists ("SQ:") from one place to another in the list as shown; the order is kept on this device.
     MoveItem(String, usize, usize),
+    /// Choose what happens to shuffle when an album ("album") or playlist ("playlist") is started: "shuffle", "order" or "" (leave as it is).
+    SetStartMode(String, String),
     /// Move what a group is playing to another group (any system): it starts there, and stops here.
     MovePlayback(String, String),
     /// Ask the speakers of a system (by household id) whether newer software is available.
@@ -1295,6 +1297,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::LinkGroups(..)
         | Cmd::MovePlayback(..)
         | Cmd::MoveItem(..)
+        | Cmd::SetStartMode(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
@@ -1709,6 +1712,27 @@ fn load_alarms(b: &Backend, ip: &str) -> Result<(), String> {
 
 /// Work that doesn't depend on the speakers: settings, other music sources and search.
 /// Returns the command to pass on to the speakers (or demo), if any.
+/// The play-mode change the person asked for when this kind of thing is started, if it isn't already so.
+fn start_mode_for(b: &Backend, group: &str, item: &Item) -> Option<Cmd> {
+    let s = b.lock();
+    let (_, g) = s.find_group(group)?;
+    play_mode_for_start(&s.config.start_modes, item, g.shuffle, g.repeat).map(|(sh, rp)| Cmd::SetPlayMode(group.to_string(), sh, rp))
+}
+
+/// The shuffle and repeat to set before starting `item`, when the person chose one for its kind and the room isn't already so.
+fn play_mode_for_start(modes: &std::collections::HashMap<String, String>, item: &Item, shuffle: bool, repeat: Repeat) -> Option<(bool, Repeat)> {
+    let kind = if item.class.contains("playlist") {
+        "playlist"
+    } else if item.class.contains("musicAlbum") {
+        "album"
+    } else {
+        return None;
+    };
+    let want = modes.get(kind)?;
+    let wanted = want == "shuffle";
+    (shuffle != wanted).then_some((wanted, repeat))
+}
+
 fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String> {
     let save = |b: &Backend| {
         let cfg = b.lock().config.clone();
@@ -2181,6 +2205,28 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             let (b2, l2, f2) = (b.clone(), lead.clone(), follow.clone());
             thread::spawn(move || sync_link(&b2, &l2, &f2));
             Ok(None)
+        }
+        Cmd::SetStartMode(kind, mode) => {
+            if kind != "album" && kind != "playlist" || !["shuffle", "order", ""].contains(&mode.as_str()) {
+                return Err(crate::t!("That isn't a choice I know.").into());
+            }
+            {
+                let mut s = b.lock();
+                if mode.is_empty() {
+                    s.config.start_modes.remove(&kind);
+                } else {
+                    s.config.start_modes.insert(kind, mode);
+                }
+            }
+            save(b);
+            Ok(None)
+        }
+        // Starting an album or playlist with a chosen shuffle: set it first (it stays with the room).
+        Cmd::PlayItem(g, item, how) if matches!(how, PlayHow::Now | PlayHow::Replace) && start_mode_for(b, &g, &item).is_some() => {
+            if let Some(m) = start_mode_for(b, &g, &item) {
+                b.send(m);
+            }
+            Ok(Some(Cmd::PlayItem(g, item, how)))
         }
         Cmd::MoveItem(container, from, to) => {
             if container != "FV:2" && container != "SQ:" {
@@ -5284,6 +5330,24 @@ mod unit {
             "both groups end up with the leader's repeat and no shuffle"
         );
         assert!(b.lock().toasts.iter().any(|t| t.text.contains("Shuffle is off")), "the person is told");
+    }
+
+    #[test]
+    fn a_chosen_shuffle_is_set_when_an_album_or_playlist_starts() {
+        let item = |class: &str| Item { class: class.into(), ..Default::default() };
+        let mut modes = std::collections::HashMap::new();
+        assert_eq!(play_mode_for_start(&modes, &item("object.container.playlistContainer"), false, Repeat::All), None, "nothing chosen: left alone");
+        modes.insert("playlist".to_string(), "shuffle".to_string());
+        assert_eq!(play_mode_for_start(&modes, &item("object.container.playlistContainer"), false, Repeat::All), Some((true, Repeat::All)), "repeat is kept");
+        assert_eq!(play_mode_for_start(&modes, &item("object.container.playlistContainer"), true, Repeat::Off), None, "already so");
+        assert_eq!(play_mode_for_start(&modes, &item("object.container.album.musicAlbum"), false, Repeat::Off), None, "albums were not chosen");
+        modes.insert("album".to_string(), "order".to_string());
+        assert_eq!(play_mode_for_start(&modes, &item("object.container.album.musicAlbum"), true, Repeat::Off), Some((false, Repeat::Off)));
+        assert_eq!(play_mode_for_start(&modes, &item("object.item.audioItem.musicTrack"), true, Repeat::Off), None, "a song is not an album");
+        // Only the checks that never reach the saved settings file (other tests read it).
+        let b = demo_backend();
+        assert!(b.send_and_wait(Cmd::SetStartMode("album".into(), "sideways".into()), Duration::from_secs(5)).is_err());
+        assert!(b.send_and_wait(Cmd::SetStartMode("station".into(), "shuffle".into()), Duration::from_secs(5)).is_err());
     }
 
     #[test]
