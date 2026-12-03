@@ -118,7 +118,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 
 **Wave 2: new playback features, S1 and S2 alike**
 
-24. **Move playback to another room** (Sonos's *Play to*, and Sonos's default behaviour: **the music moves, the source room stops**). A core command (`move_playback`, a changing tool, in the demo system too): carry over the queue and position, or the stream, the volume stays with the room, the source stops. Across S1 and S2 it uses play along's copy logic. Rooms menu item on every screen.
+24. **Move playback to another room (built; desktop and the assistant tool, demo and tests only; phones still to do)** (Sonos's *Play to*, and Sonos's default behaviour: **the music moves, the source room stops**). A core command (`move_playback`, a changing tool, in the demo system too): carry over the queue and position, or the stream, the volume stays with the room, the source stops. Across S1 and S2 it uses play along's copy logic. Rooms menu item on every screen.
 25. **Reorder favorites.** The speakers have no reorder call, so keep the order locally (`config.json`, `#[serde(default)]`, part of backups) and apply it wherever favorites, playlists or stations are listed; drag handle on the desktop window. A different machine shows its own order unless the backup is restored (accepted).
 26. **Shuffle and repeat when you start something.** Ask or remember per kind (album, playlist, station) instead of inheriting whatever the room was last set to.
 27. **Ask which room on open.** An off-by-default setting: after the app has been idle a while, ask which room to control.
