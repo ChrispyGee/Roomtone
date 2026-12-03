@@ -114,6 +114,8 @@ pub enum Cmd {
     LinkGroups(String, String),
     /// Stop a group following (or being followed by) a group in another system.
     Unlink(String),
+    /// Move what a group is playing to another group (any system): it starts there, and stops here.
+    MovePlayback(String, String),
     /// Ask the speakers of a system (by household id) whether newer software is available.
     CheckUpdates(String),
     /// Install the offered update on every speaker of a system (asked for after a confirmation).
@@ -784,7 +786,6 @@ fn link_play_mode(lead: (bool, Repeat), follow: (bool, Repeat)) -> Option<(bool,
 
 /// Start on the following group whatever the leading group plays now.
 fn sync_link(b: &Backend, lead: &str, follow: &str) {
-    let demo_mode = b.lock().phase == Phase::Demo;
     // Same repeat on both, and no shuffle, before anything plays.
     let modes = {
         let s = b.lock();
@@ -802,6 +803,12 @@ fn sync_link(b: &Backend, lead: &str, follow: &str) {
             }
         }
     }
+    copy_playback(b, lead, follow);
+}
+
+/// Start on `follow` what `lead` is playing (its queue at the same track and place, or its stream), paused if `lead` is paused.
+fn copy_playback(b: &Backend, lead: &str, follow: &str) {
+    let demo_mode = b.lock().phase == Phase::Demo;
     if !demo_mode {
         let _ = load_queue(b, lead);
     }
@@ -1284,6 +1291,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::PlayFiles(..)
         | Cmd::CheckService(_)
         | Cmd::LinkGroups(..)
+        | Cmd::MovePlayback(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
@@ -2169,6 +2177,36 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             }
             let (b2, l2, f2) = (b.clone(), lead.clone(), follow.clone());
             thread::spawn(move || sync_link(&b2, &l2, &f2));
+            Ok(None)
+        }
+        Cmd::MovePlayback(from, to) => {
+            let names = {
+                let s = b.lock();
+                let (Some((_, f)), Some((_, t))) = (s.find_group(&from), s.find_group(&to)) else {
+                    return Err(crate::t!("That room isn't available right now").into());
+                };
+                if from == to {
+                    return Err(crate::t!("That's the room it is already playing in.").into());
+                }
+                if f.now.is_empty() {
+                    return Err(crate::t!("Nothing is playing there to move.").into());
+                }
+                let n = |g: &Group| s.households.iter().find_map(|h| h.groups.iter().find(|x| x.id == g.id).map(|x| h.group_name(x))).unwrap_or_default();
+                (n(f), n(t))
+            };
+            // A link on either group would pull the music straight back.
+            b.lock().links.retain(|(l, f)| l != &from && f != &from && l != &to && f != &to);
+            let (b2, f2, t2) = (b.clone(), from.clone(), to.clone());
+            b.lock().toast(crate::t!("Moving the music from {from} to {to}", from = names.0, to = names.1), false);
+            thread::spawn(move || {
+                // Same play mode on the new room, then the music itself.
+                let mode = b2.lock().find_group(&f2).map(|(_, g)| (g.shuffle, g.repeat));
+                if let Some((sh, rp)) = mode {
+                    b2.send(Cmd::SetPlayMode(t2.clone(), sh, rp));
+                }
+                copy_playback(&b2, &f2, &t2);
+                b2.send(Cmd::Pause(f2));
+            });
             Ok(None)
         }
         Cmd::Unlink(gid) => {
@@ -5225,6 +5263,28 @@ mod unit {
             "both groups end up with the leader's repeat and no shuffle"
         );
         assert!(b.lock().toasts.iter().any(|t| t.text.contains("Shuffle is off")), "the person is told");
+    }
+
+    #[test]
+    fn moving_playback_starts_it_there_and_stops_it_here() {
+        let b = demo_backend();
+        let (from, to) = {
+            let s = b.lock();
+            (s.households[0].groups[0].id.clone(), s.households[1].groups[0].id.clone())
+        };
+        b.send_and_wait(Cmd::Play(from.clone()), Duration::from_secs(5)).unwrap();
+        let title = b.lock().find_group(&from).unwrap().1.now.title.clone();
+        assert!(!title.is_empty());
+        assert!(b.send_and_wait(Cmd::MovePlayback(from.clone(), from.clone()), Duration::from_secs(5)).is_err());
+        b.send_and_wait(Cmd::MovePlayback(from.clone(), to.clone()), Duration::from_secs(5)).unwrap();
+        assert!(
+            wait_for(5, || {
+                let s = b.lock();
+                let (f, t) = (&s.find_group(&from).unwrap().1.now, &s.find_group(&to).unwrap().1.now);
+                t.title == title && t.transport == Transport::Playing && f.transport != Transport::Playing
+            }),
+            "it plays there and no longer here"
+        );
     }
 
     #[test]

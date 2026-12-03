@@ -218,6 +218,12 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"room": room, "other_room": {"type": "string", "description": "A room in the other system."}}, "required": ["room", "other_room"]}),
             true,
         ),
+        (
+            "move_playback",
+            "Move the music from `room` to `to_room`, in either system: it carries on there from the same song and place (or the same station), and stops in `room`.",
+            json!({"type": "object", "properties": {"room": room, "to_room": {"type": "string", "description": "The room to move the music to."}}, "required": ["to_room"]}),
+            true,
+        ),
         ("stop_play_along", "Stop a room playing along with a room in the other system.", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), true),
         ("ungroup_room", "Take a room out of its group so it plays on its own.", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), true),
         ("group_all", "Group every room in a room's system together.", json!({"type": "object", "properties": {"room": room}}), true),
@@ -959,6 +965,19 @@ impl Mcp {
                 let name = |g: &str| s.find_group(g).map(|(h, x)| h.group_name(x)).unwrap_or_default();
                 Ok(format!("{} now plays along with {}", name(&follow), name(&lead)))
             }
+            "move_playback" => {
+                let (_, from) = self.room(a)?;
+                let to_room = str_arg("to_room").ok_or("Which room should it move to?")?;
+                let to = {
+                    let s = self.b.lock();
+                    let uuid = find_room(&s, &to_room)?;
+                    s.households.iter().flat_map(|h| h.groups.iter()).find(|g| g.members.contains(&uuid)).map(|g| g.id.clone()).unwrap_or(uuid)
+                };
+                self.wait(Cmd::MovePlayback(from.clone(), to.clone()))?;
+                let s = self.b.lock();
+                let name = |g: &str| s.find_group(g).map(|(h, x)| h.group_name(x)).unwrap_or_default();
+                Ok(format!("Moving the music from {} to {}", name(&from), name(&to)))
+            }
             "stop_play_along" => {
                 let (_, gid) = self.room(a)?;
                 self.wait(Cmd::Unlink(gid.clone()))?;
@@ -1557,8 +1576,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 71);
-        assert_eq!(all, 68, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 72);
+        assert_eq!(all, 69, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1810,6 +1829,8 @@ mod unit {
         assert!(tool(&m, "group_rooms", json!({"rooms": ["Bedroom", "Office"]})).0.contains("can't play together"), "S1 + S2");
         assert!(ok(&m, "play_along", json!({"room": "Living Room", "other_room": "Office"})).contains("plays along"));
         ok(&m, "stop_play_along", json!({"room": "Living Room"}));
+        assert!(ok(&m, "move_playback", json!({"room": "Living Room", "to_room": "Office"})).contains("Moving the music"));
+        assert!(tool(&m, "move_playback", json!({"room": "Living Room", "to_room": "Living Room"})).0.contains("already playing"));
         ok(&m, "save_group", json!({"name": "Upstairs", "rooms": ["Bedroom", "Study"]}));
         ok(&m, "use_saved_group", json!({"name": "upstairs"}));
         ok(&m, "delete_saved_group", json!({"name": "Upstairs"}));

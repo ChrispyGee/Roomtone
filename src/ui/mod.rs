@@ -830,7 +830,7 @@ impl App {
                 for (i, g) in shown.iter().enumerate() {
                     let selected = s.selected_group.as_deref() == Some(g.id.as_str());
                     let arrange = self.arranging.then_some((i > 0, i < last));
-                    self.room_card(ui, h, g, selected, arrange);
+                    self.room_card(ui, s, h, g, selected, arrange);
                     ui.add_space(8.0);
                 }
                 self.rooms_drag(ui, h, &shown);
@@ -872,7 +872,7 @@ impl App {
     }
 
     /// `arrange` is `Some((can_move_up, can_move_down))` while the person is arranging the rooms.
-    fn room_card(&mut self, ui: &mut egui::Ui, h: &Household, g: &Group, selected: bool, arrange: Option<(bool, bool)>) {
+    fn room_card(&mut self, ui: &mut egui::Ui, s: &AppState, h: &Household, g: &Group, selected: bool, arrange: Option<(bool, bool)>) {
         let frame = egui::Frame::new()
             .fill(if selected { SURFACE_HI() } else { SURFACE() })
             .corner_radius(16.0)
@@ -966,6 +966,21 @@ impl App {
             });
         });
         let rect = resp.response.rect;
+        // Right-click: move what is playing here to another room (any system).
+        if !g.now.is_empty() {
+            let from = g.id.clone();
+            resp.response.context_menu(|ui| {
+                ui.label(RichText::new(t!("Move the music to…")).color(TEXT_DIM()).size(12.0));
+                for oh in &s.households {
+                    for og in oh.groups.iter().filter(|x| x.id != from) {
+                        if ui.button(oh.group_name(og)).clicked() {
+                            self.out.push(Cmd::MovePlayback(from.clone(), og.id.clone()));
+                            ui.close();
+                        }
+                    }
+                }
+            });
+        }
         // Not clickable itself (the buttons inside must get their clicks), but the keyboard can
         // reach it: Tab to the card, Enter or Space picks the room.
         let card = ui.interact(rect, ui.scope_id().with(("card", &g.id)), Sense::hover() | Sense::focusable_noninteractive());
