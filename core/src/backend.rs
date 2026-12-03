@@ -1782,7 +1782,7 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             let backup = crate::backup::Backup {
                 roomtone_backup: crate::backup::FORMAT,
                 created: now,
-                app_version: env!("CARGO_PKG_VERSION").to_string(),
+                app_version: crate::version::full(),
                 system: crate::backup::SystemInfo { generation: crate::backup::SystemAccess::generation(&system), rooms: vec![] },
                 sonos_playlists: vec![crate::backup::PlaylistBackup { title: playlist.title.clone(), tracks }],
                 ..Default::default()
@@ -3860,7 +3860,7 @@ fn load_backup_file(path: &std::path::Path) -> Result<crate::backup::Backup, Str
         return Ok(crate::backup::Backup {
             roomtone_backup: crate::backup::FORMAT,
             created: now,
-            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            app_version: crate::version::full(),
             sonos_playlists: vec![crate::backup::PlaylistBackup { title, tracks: parsed.tracks }],
             import_notes: parsed.notes,
             ..Default::default()

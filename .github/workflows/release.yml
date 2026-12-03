@@ -70,6 +70,8 @@ jobs:
           echo "Signing as: $identity"
 
       - name: Build
+        env:
+          ROOMTONE_RELEASE: "1"
         run: cargo build --release --locked
 
       - name: Sign the program (macOS)

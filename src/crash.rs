@@ -38,7 +38,7 @@ pub fn install() {
         let backtrace = std::backtrace::Backtrace::force_capture().to_string();
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
-        let entry = format_entry(now, env!("CARGO_PKG_VERSION"), thread.name().unwrap_or("unnamed"), &message, &place, &backtrace, home.as_deref());
+        let entry = format_entry(now, &roomtone_core::version::full(), thread.name().unwrap_or("unnamed"), &message, &place, &backtrace, home.as_deref());
         append(&entry);
         previous(info);
     }));

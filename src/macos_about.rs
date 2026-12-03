@@ -111,7 +111,7 @@ pub fn install() {
 fn show_panel(mtm: MainThreadMarker) {
     let app = NSApplication::sharedApplication(mtm);
     let name = NSString::from_str("Roomtone");
-    let version = NSString::from_str(env!("CARGO_PKG_VERSION"));
+    let version = NSString::from_str(&roomtone_core::version::full());
     let build = NSString::from_str(&format!("{} · {}", crate::help::platform(), std::env::consts::ARCH));
     let copyright = NSString::from_str("© 2026 Roomtone");
     let text = [

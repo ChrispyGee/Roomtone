@@ -50,6 +50,8 @@ After pushing, Dependabot closes its own pull requests when the same update is a
 
 ## Making a release
 
+Release builds must show the plain version (`0.9.7`), so the release workflows build with `ROOMTONE_RELEASE=1`; every other build shows `0.9.7+<commit>` (plus `.dirty` for uncommitted changes), so a test build can't be mistaken for a release. If you build a release by hand, set `ROOMTONE_RELEASE=1` too.
+
 1. Make sure `main` is green in CI.
 2. Pick the version ([Semantic Versioning](https://semver.org/)): bump `version` under `[workspace.package]` in `Cargo.toml` (the desktop program and the core library share it) and run `cargo build`, so `Cargo.lock` updates.
 3. In `CHANGELOG.md`, move *Unreleased* items under a new `## [x.y.z] — YYYY-MM-DD` heading.

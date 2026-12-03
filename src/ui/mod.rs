@@ -1914,7 +1914,7 @@ impl App {
                         .on_hover_text(t!("A short summary with no room names or addresses, to paste into a bug report"))
                         .clicked()
                     {
-                        ui.ctx().copy_text(crate::diagnose::report(d, crate::help::platform(), env!("CARGO_PKG_VERSION")));
+                        ui.ctx().copy_text(crate::diagnose::report(d, crate::help::platform(), &roomtone_core::version::full()));
                     }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
