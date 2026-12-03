@@ -65,6 +65,158 @@ pub fn from_topology(state: &str, ip: &str) -> Connection {
     }
 }
 
+/// One speaker's health, put together from what the polls already read (nothing new is asked).
+#[derive(Clone, Debug)]
+pub struct RoomHealth {
+    pub name: String,
+    pub model: String,
+    pub version: String,
+    pub connection: Connection,
+    /// Did it answer the last time? (None: not asked yet.)
+    pub answering: Option<bool>,
+    /// Seconds since it last answered, when it has.
+    pub last_reply_secs: Option<u64>,
+    /// Plain things to try, only when something looks wrong.
+    pub tips: Vec<String>,
+}
+
+/// One system's health: its speakers and anything worth saying about the system as a whole.
+#[derive(Clone, Debug)]
+pub struct SystemHealth {
+    pub system: crate::model::System,
+    pub rooms: Vec<RoomHealth>,
+    pub notes: Vec<String>,
+}
+
+/// The tip for a speaker that isn't answering while others in its system are.
+fn silent_tip(c: Connection) -> String {
+    match c {
+        Connection::Wired => crate::t!("Check that its power and network cable are plugged in firmly, then unplug it for ten seconds and plug it back in.").to_string(),
+        _ => crate::t!(
+            "Move it closer to your router or to another speaker, then unplug it for ten seconds and plug it back in. If it keeps dropping off, a network cable usually helps."
+        )
+        .to_string(),
+    }
+}
+
+/// Software versions that differ within one system, as "15.5 on Kitchen, Den; 15.4 on Office"
+/// (most common first); None when they all match or none is known.
+pub fn version_spread(rooms: &[(String, String)]) -> Option<String> {
+    let mut groups: Vec<(String, Vec<String>)> = vec![];
+    for (name, version) in rooms.iter().filter(|(_, v)| !v.is_empty()) {
+        match groups.iter_mut().find(|(v, _)| v == version) {
+            Some((_, names)) => names.push(name.clone()),
+            None => groups.push((version.clone(), vec![name.clone()])),
+        }
+    }
+    if groups.len() < 2 {
+        return None;
+    }
+    groups.sort_by_key(|(_, names)| std::cmp::Reverse(names.len()));
+    Some(groups.iter().map(|(v, names)| format!("{v} - {}", names.join(", "))).collect::<Vec<_>>().join("; "))
+}
+
+/// How each system's speakers are doing, with a plain "what to try" where something looks wrong.
+pub fn health(s: &crate::model::AppState) -> Vec<SystemHealth> {
+    s.households
+        .iter()
+        .map(|h| {
+            let any_answering = h.rooms.iter().any(|r| r.online == Some(true));
+            let all_silent = !h.rooms.is_empty() && h.rooms.iter().all(|r| r.online == Some(false));
+            let rooms = h
+                .rooms
+                .iter()
+                .map(|r| {
+                    let connection = s.connections.get(&r.uuid).copied().unwrap_or(Connection::Unknown);
+                    let mut tips = vec![];
+                    if r.online == Some(false) && any_answering {
+                        tips.push(silent_tip(connection));
+                    }
+                    RoomHealth {
+                        name: r.name.clone(),
+                        model: r.model.clone(),
+                        version: r.version.clone(),
+                        connection,
+                        answering: r.online,
+                        last_reply_secs: r.last_seen.map(|t| t.elapsed().as_secs()),
+                        tips,
+                    }
+                })
+                .collect();
+            let mut notes = vec![];
+            if all_silent {
+                notes.push(crate::t!("None of the speakers in this system are answering. Check that your router is on and that this computer is on the same network, then restart the router if they still don't appear.").to_string());
+            }
+            let pairs: Vec<(String, String)> = h.rooms.iter().map(|r| (r.name.clone(), r.version.clone())).collect();
+            if let Some(spread) = version_spread(&pairs) {
+                notes.push(crate::t!("These speakers are on different software versions ({versions}). They can behave oddly until they match; use Check for updates to bring them together.", versions = spread));
+            }
+            SystemHealth { system: h.system, rooms, notes }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod health_tests {
+    use super::*;
+    use crate::model::{AppState, Household, Room, System};
+
+    fn room(name: &str, version: &str, online: Option<bool>) -> Room {
+        Room {
+            uuid: name.into(),
+            name: name.into(),
+            ip: "10.0.0.1".into(),
+            model: "One".into(),
+            version: version.into(),
+            volume: 10,
+            muted: false,
+            settings: None,
+            online,
+            last_seen: None,
+            problem: String::new(),
+        }
+    }
+
+    fn state(rooms: Vec<Room>) -> AppState {
+        AppState { households: vec![Household { id: "h".into(), system: System::S2, rooms, groups: vec![] }], ..Default::default() }
+    }
+
+    #[test]
+    fn a_silent_room_among_answering_ones_gets_a_tip_that_fits_how_it_connects() {
+        let mut s = state(vec![room("Kitchen", "15.5", Some(true)), room("Den", "15.5", Some(false))]);
+        s.connections.insert("Den".into(), Connection::Wired);
+        let h = health(&s);
+        assert!(h[0].rooms[0].tips.is_empty());
+        assert!(h[0].rooms[1].tips[0].contains("cable"), "{:?}", h[0].rooms[1].tips);
+        s.connections.insert("Den".into(), Connection::Wireless);
+        assert!(health(&s)[0].rooms[1].tips[0].contains("closer"), "wireless gets the other advice");
+        assert!(h[0].notes.is_empty(), "same versions, someone answering: nothing to say about the system");
+    }
+
+    #[test]
+    fn a_wholly_silent_system_points_at_the_network_not_one_speaker() {
+        let h = health(&state(vec![room("Kitchen", "15.5", Some(false)), room("Den", "15.5", Some(false))]));
+        assert!(h[0].rooms.iter().all(|r| r.tips.is_empty()));
+        assert!(h[0].notes[0].contains("router"), "{:?}", h[0].notes);
+    }
+
+    #[test]
+    fn rooms_not_asked_yet_get_no_advice() {
+        let h = health(&state(vec![room("Kitchen", "15.5", None), room("Den", "15.5", Some(true))]));
+        assert!(h[0].rooms[0].tips.is_empty() && h[0].notes.is_empty());
+    }
+
+    #[test]
+    fn different_software_versions_in_one_system_are_noticed() {
+        let pair = |n: &str, v: &str| (n.to_string(), v.to_string());
+        assert_eq!(version_spread(&[pair("A", "15.5"), pair("B", "15.5"), pair("C", "15.4")]).unwrap(), "15.5 - A, B; 15.4 - C");
+        assert!(version_spread(&[pair("A", "15.5"), pair("B", "15.5")]).is_none());
+        assert!(version_spread(&[pair("A", "15.5"), pair("B", "")]).is_none(), "an unknown version isn't a difference");
+        let h = health(&state(vec![room("A", "15.5", Some(true)), room("B", "15.4", Some(true))]));
+        assert!(h[0].notes[0].contains("different software versions"), "{:?}", h[0].notes);
+    }
+}
+
 #[cfg(test)]
 mod unit {
     use super::*;

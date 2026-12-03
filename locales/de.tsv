@@ -1055,3 +1055,7 @@ Leave shuffle as it is	Zufallswiedergabe unverändert lassen
 Shuffle it	Zufällig abspielen
 Play in order	In Reihenfolge abspielen
 That isn't a choice I know.	Das ist keine Auswahl, die ich kenne.
+Check that its power and network cable are plugged in firmly, then unplug it for ten seconds and plug it back in.	Prüfe, ob Strom- und Netzwerkkabel fest stecken, ziehe es dann zehn Sekunden vom Strom und stecke es wieder ein.
+Move it closer to your router or to another speaker, then unplug it for ten seconds and plug it back in. If it keeps dropping off, a network cable usually helps.	Stelle es näher an den Router oder an einen anderen Lautsprecher, ziehe es dann zehn Sekunden vom Strom und stecke es wieder ein. Falls es immer wieder abbricht, hilft meist ein Netzwerkkabel.
+None of the speakers in this system are answering. Check that your router is on and that this computer is on the same network, then restart the router if they still don't appear.	Kein Lautsprecher dieses Systems antwortet. Prüfe, ob der Router eingeschaltet ist und dieser Computer im selben Netzwerk ist, und starte den Router neu, falls sie weiter fehlen.
+These speakers are on different software versions ({versions}). They can behave oddly until they match; use Check for updates to bring them together.	Diese Lautsprecher haben unterschiedliche Softwareversionen ({versions}). Sie verhalten sich vielleicht seltsam, bis sie übereinstimmen; mit „Nach Updates suchen“ lassen sie sich angleichen.

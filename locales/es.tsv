@@ -1055,3 +1055,7 @@ Leave shuffle as it is	Dejar el modo aleatorio como está
 Shuffle it	Reproducir al azar
 Play in order	Reproducir en orden
 That isn't a choice I know.	Esa opción no la conozco.
+Check that its power and network cable are plugged in firmly, then unplug it for ten seconds and plug it back in.	Comprueba que los cables de alimentación y de red estén bien conectados; luego desenchúfalo diez segundos y vuelve a enchufarlo.
+Move it closer to your router or to another speaker, then unplug it for ten seconds and plug it back in. If it keeps dropping off, a network cable usually helps.	Acércalo al router o a otro altavoz; luego desenchúfalo diez segundos y vuelve a enchufarlo. Si sigue desconectándose, un cable de red suele ayudar.
+None of the speakers in this system are answering. Check that your router is on and that this computer is on the same network, then restart the router if they still don't appear.	Ningún altavoz de este sistema responde. Comprueba que el router esté encendido y que este ordenador esté en la misma red; reinicia el router si siguen sin aparecer.
+These speakers are on different software versions ({versions}). They can behave oddly until they match; use Check for updates to bring them together.	Estos altavoces tienen versiones de software distintas ({versions}). Pueden comportarse de forma extraña hasta que coincidan; usa «Buscar actualizaciones» para igualarlas.

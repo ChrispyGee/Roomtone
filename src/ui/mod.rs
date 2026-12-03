@@ -1724,13 +1724,20 @@ impl App {
             };
             ui.label(RichText::new(summary).size(12.5).color(TEXT_DIM()));
             ui.add_space(10.0);
+            let health = crate::status::health(s);
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                for h in &s.households {
+                for (hi, h) in s.households.iter().enumerate() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(t!("{system} system", system = h.system.label())).size(15.0).strong().color(TEXT()));
                         chip(ui, &tn!(h.rooms.len(), "1 room", "{n} rooms"), system_tint(h.system));
                     });
-                    for r in &h.rooms {
+                    if s.phase != Phase::Demo {
+                        for note in health.get(hi).map(|x| x.notes.as_slice()).unwrap_or_default() {
+                            ui.add(egui::Label::new(RichText::new(note).size(12.0).color(BAD())).wrap());
+                            ui.add_space(4.0);
+                        }
+                    }
+                    for (ri, r) in h.rooms.iter().enumerate() {
                         let (color, state) = match (s.phase, r.online) {
                             (Phase::Demo, _) => (ACCENT(), t!("Demo").to_string()),
                             (_, Some(true)) => (
@@ -1776,6 +1783,11 @@ impl App {
                                     });
                                     if r.online == Some(false) && !r.problem.is_empty() {
                                         ui.add(egui::Label::new(RichText::new(&r.problem).size(11.0).color(TEXT_FAINT())).wrap());
+                                    }
+                                    if s.phase != Phase::Demo {
+                                        for tip in health.get(hi).and_then(|x| x.rooms.get(ri)).map(|x| x.tips.as_slice()).unwrap_or_default() {
+                                            ui.add(egui::Label::new(RichText::new(tip).size(11.5).color(TEXT_DIM())).wrap());
+                                        }
                                     }
                                 });
                             });

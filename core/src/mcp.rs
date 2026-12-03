@@ -152,6 +152,7 @@ fn lyrics_text(l: &crate::lyrics::Lyrics) -> String {
 fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
     let room = json!({"type": "string", "description": "Room name (e.g. \"Kitchen\"). Leave out to use the room selected in the app."});
     vec![
+        ("get_health", "How each system's speakers are doing: whether each answers (and how long ago), wired or wireless, software version, software versions that differ within a system, and a plain thing to try where something looks wrong. Read-only; nothing is asked of the speakers beyond what Roomtone already polls.", json!({"type": "object", "properties": {}}), false),
         ("get_status", "Every system (S1 and S2), its rooms, how they're grouped and what each group is playing, with volumes.", json!({"type": "object", "properties": {}}), false),
         ("now_playing", "What a room is playing right now: title, artist, album, source, position and play mode.", json!({"type": "object", "properties": {"room": room}}), false),
         (
@@ -601,6 +602,29 @@ impl Mcp {
         let bool_arg = |k: &str| a.get(k).and_then(|v| v.as_bool());
         let int_arg = |k: &str| a.get(k).and_then(|v| v.as_f64()).map(|v| v.round() as i64);
         match name {
+            "get_health" => {
+                let rooms_known = self.b.lock().households.iter().any(|h| !h.rooms.is_empty());
+                if rooms_known && !self.asked_connections.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    self.b.send(Cmd::CheckConnections);
+                }
+                let s = self.b.lock();
+                let systems: Vec<Value> = crate::status::health(&s)
+                    .into_iter()
+                    .map(|h| {
+                        json!({
+                            "system": h.system.label(),
+                            "notes": h.notes,
+                            "rooms": h.rooms.iter().map(|r| json!({
+                                "name": r.name, "model": r.model, "software": r.version,
+                                "responding": r.answering, "last_reply_seconds_ago": r.last_reply_secs,
+                                "connection": match r.connection { crate::status::Connection::Wired => Some("wired"), crate::status::Connection::Wireless => Some("wireless"), _ => None },
+                                "what_to_try": r.tips,
+                            })).collect::<Vec<_>>(),
+                        })
+                    })
+                    .collect();
+                Ok(serde_json::to_string_pretty(&json!({"systems": systems})).unwrap_or_default())
+            }
             "get_status" => {
                 let rooms_known = self.b.lock().households.iter().any(|h| !h.rooms.is_empty());
                 if rooms_known && !self.asked_connections.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -1627,8 +1651,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 74);
-        assert_eq!(all, 71, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 75);
+        assert_eq!(all, 72, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1638,7 +1662,7 @@ mod unit {
         }
         m.b.lock().config.mcp.allow_control = false;
         let look = rpc(&m, 2, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
-        assert_eq!(look.len(), 22);
+        assert_eq!(look.len(), 23);
         assert!(look.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
         let (text, err) = tool(&m, "playback", json!({"action": "pause"}));
         assert!(err && text.contains("only lets assistants look"));
@@ -2144,6 +2168,9 @@ mod unit {
         // The S2 look and the can't-find-my-speakers check are read-only tools.
         let s2 = ok(&m, "check_s2", json!({}));
         assert!(s2.contains("S2"), "{s2}");
+        let health: Value = serde_json::from_str(&ok(&m, "get_health", json!({}))).unwrap();
+        let first = &health["systems"][0]["rooms"][0];
+        assert!(first["name"].is_string() && first["responding"].is_boolean() && first["what_to_try"].is_array(), "{health}");
         let report = ok(&m, "diagnose_network", json!({}));
         assert!(!report.is_empty(), "the report says something");
         // Scenes can be made and removed (in the saved-items group), and are then listed and done.
