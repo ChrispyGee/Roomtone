@@ -660,7 +660,7 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
         s.toast(crate::t!("Some speakers didn't take the update: {rooms}", rooms = failed.join("; ")), true);
     }
     s.toast(crate::t!("Update started. Speakers download it and restart one by one; they're back in about 10 minutes."), false);
-    UpdateState::Progress(UpdateProgress { version: offer.version.clone(), total, done: 0, restarting: 0, stuck: vec![] })
+    UpdateState::Progress(UpdateProgress { version: offer.version.clone(), total, done: 0, restarting: 0, stuck: vec![], declined: vec![] })
 }
 
 /// The build id of a build such as "98.0-82170" (`None`: not in that form). Only the id after
@@ -713,6 +713,10 @@ fn track_update(b: &Backend, ctx: &Waker, hid: &str, version: &str, probe: &(dyn
     let total = rooms.len();
     let start = Instant::now();
     let mut seen_down = vec![false; total];
+    // The software each room had when following began, and when each room last came back after being down.
+    let mut first_build: Vec<Option<String>> = vec![None; total];
+    let mut back_at: Vec<Option<Instant>> = vec![None; total];
+    let mut was_down = vec![false; total];
     for round in 0.. {
         let builds: Vec<Option<String>> = thread::scope(|scope| {
             let looks: Vec<_> = rooms.iter().enumerate().map(|(i, ip)| scope.spawn(move || probe(round, i, ip))).collect();
@@ -731,9 +735,39 @@ fn track_update(b: &Backend, ctx: &Waker, hid: &str, version: &str, probe: &(dyn
         } else {
             vec![]
         };
-        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck };
+        for (i, build) in builds.iter().enumerate() {
+            match build {
+                None => {
+                    was_down[i] = true;
+                    back_at[i] = None;
+                }
+                Some(v) => {
+                    if first_build[i].is_none() {
+                        first_build[i] = Some(v.clone());
+                    }
+                    if was_down[i] {
+                        was_down[i] = false;
+                        back_at[i] = Some(Instant::now());
+                    }
+                }
+            }
+        }
+        // A room that restarted and, a few minutes later, is back on exactly the software it began
+        // with took the request but didn't install it.
+        let declined_ix: Vec<usize> = (0..total)
+            .filter(|&i| match (&builds[i], &first_build[i], back_at[i]) {
+                (Some(now), Some(first), Some(at)) => now == first && !build_reached(now, version) && at.elapsed() >= stall_after,
+                _ => false,
+            })
+            .collect();
+        let declined: Vec<String> = declined_ix.iter().map(|&i| names[i].clone()).collect();
+        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck, declined };
         if done == total {
             return UpdateState::Finished(version.to_string());
+        }
+        // Nothing left that could still finish: every room is either on the new software or has declined it.
+        if done + declined_ix.len() == total && !declined_ix.is_empty() {
+            return UpdateState::Unfinished(progress);
         }
         if start.elapsed() >= give_up {
             return UpdateState::Unfinished(progress);
@@ -5528,6 +5562,55 @@ mod unit {
         ) {
             UpdateState::Unfinished(p) => assert!(p.stuck.is_empty()),
             other => panic!("expected Unfinished, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_speaker_that_restarts_but_keeps_its_old_software_is_reported_as_declined() {
+        let b = demo_backend();
+        let (hid, names): (String, Vec<String>) = {
+            let s = b.lock();
+            (s.households[0].id.clone(), s.households[0].rooms.iter().map(|r| r.name.clone()).collect())
+        };
+        // Every room is down for a moment (a quick restart) and comes back on the old build.
+        let probe = |round: usize, _: usize, _: &str| -> Option<String> {
+            if round == 1 {
+                None
+            } else {
+                Some("old".to_string())
+            }
+        };
+        match track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_secs(5), stall_after: Duration::from_millis(30) },
+        ) {
+            UpdateState::Unfinished(p) => {
+                assert_eq!(p.declined, names, "all rooms named, and following stopped without waiting for the give-up time");
+                assert!(p.stuck.is_empty());
+            }
+            other => panic!("expected Unfinished, got {other:?}"),
+        }
+        // A room that comes back on a newer build is not declined, and one that was never down is not either.
+        let probe2 = |round: usize, i: usize, _: &str| -> Option<String> {
+            match (i, round) {
+                (0, 1) => None,
+                (0, _) if round > 1 => Some("new".to_string()),
+                _ => Some("old".to_string()),
+            }
+        };
+        if let UpdateState::Unfinished(p) = track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe2,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_millis(200), stall_after: Duration::from_millis(30) },
+        ) {
+            assert!(!p.declined.contains(&names[0]), "the room that updated isn't declined: {p:?}");
         }
     }
 

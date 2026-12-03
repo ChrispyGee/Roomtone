@@ -3093,7 +3093,9 @@ impl App {
                 versions.sort();
                 versions.dedup();
                 let unset = !h.is_set_up();
-                let silent = !unset && is_silent(s, h);
+                // Rooms restarting for an update look silent; the update's own progress says more than "not on this network".
+                let updating = matches!(s.updates.get(&h.id), Some(UpdateState::Installing(..) | UpdateState::Progress(_)));
+                let silent = !unset && !updating && is_silent(s, h);
                 let state = if silent || unset { None } else { s.updates.get(&h.id) };
                 ui.horizontal(|ui| {
                     ui.set_min_height(44.0);
@@ -3113,6 +3115,14 @@ impl App {
                             Some(UpdateState::UpToDate) => (t!("Up to date").to_string(), GOOD()),
                             Some(UpdateState::Available(o)) => (t!("Version {version} is available", version = o.version), ACCENT()),
                             Some(UpdateState::Installing(done, total)) => (t!("Sending the update to speaker {n} of {total}…", n = done + 1, total = total), ACCENT()),
+                            // Restarted but came back on the old software: it took the request and didn't install it.
+                            Some(UpdateState::Progress(p)) | Some(UpdateState::Unfinished(p)) if !p.declined.is_empty() => (
+                                t!(
+                                    "{rooms}: restarted but is still on the old software, so the update didn't install. These speakers may not be able to take this release; check again later, or update them with the Sonos app.",
+                                    rooms = p.declined.join(", ")
+                                ),
+                                BAD(),
+                            ),
                             // Sent the update but it hasn't started (still answering on the old software): say so.
                             Some(UpdateState::Progress(p)) | Some(UpdateState::Unfinished(p)) if !p.stuck.is_empty() => (
                                 t!(

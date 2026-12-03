@@ -898,6 +898,10 @@ pub struct UpdateProgress {
     /// Rooms that were sent the update but haven't started it: still answering on the old software
     /// and never seen restarting after a few minutes (a speaker that isn't registered can ignore it).
     pub stuck: Vec<String>,
+    /// Rooms that restarted after being sent the update and came back on the software they had
+    /// before, a few minutes ago: they took the request but didn't install it (the release may not
+    /// be one they can run).
+    pub declined: Vec<String>,
 }
 
 /// A sign-in to a streaming service in progress.

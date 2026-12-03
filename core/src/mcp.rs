@@ -1183,9 +1183,23 @@ impl Mcp {
                             } else {
                                 format!(". Not started on {}: a speaker that isn't registered in the Sonos app can ignore the update", p.stuck.join(", "))
                             };
-                            format!("{label}: updating to {}, {} of {} speakers done, {} restarting{stuck}", p.version, p.done, p.total, p.restarting)
+                            let declined = if p.declined.is_empty() {
+                                String::new()
+                            } else {
+                                format!(
+                                    ". {} restarted but came back on the old software, so the update didn't install; the release may not be one they can run",
+                                    p.declined.join(", ")
+                                )
+                            };
+                            format!("{label}: updating to {}, {} of {} speakers done, {} restarting{stuck}{declined}", p.version, p.done, p.total, p.restarting)
                         }
                         Some(UpdateState::Finished(v)) => format!("{label}: updated to {v}"),
+                        Some(UpdateState::Unfinished(p)) if !p.declined.is_empty() => {
+                            format!(
+                                "{label}: {} restarted but came back on the old software, so the update didn't install; the release may not be one they can run",
+                                p.declined.join(", ")
+                            )
+                        }
                         Some(UpdateState::Unfinished(p)) => format!("{label}: the update hasn't finished, {} of {} speakers are on {}", p.done, p.total, p.version),
                         _ => format!("{label}: no answer yet"),
                     });
