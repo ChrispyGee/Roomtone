@@ -275,13 +275,13 @@ pub fn install(backend: &Backend, on: bool) {
         *b = Some(backend.clone());
     }
     HANDLERS.call_once(|| {
-        MenuEvent::set_event_handler(Some(|e: MenuEvent| {
+        let _ = MenuEvent::set_event_handler(Some(std::sync::Arc::new(|e: MenuEvent| {
             let Some(n) = e.id.0.strip_prefix("act:").and_then(|n| n.parse::<usize>().ok()) else { return };
             let action = ACTIONS.lock().ok().and_then(|a| a.get(n).cloned());
             if let (Some(action), Some(b)) = (action, current_backend()) {
                 run(&b, action, &show_window, &quit);
             }
-        }));
+        })));
         TrayIconEvent::set_event_handler(Some(|e: TrayIconEvent| match e {
             // Just before the menu appears: make it current.
             TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, .. } => {
