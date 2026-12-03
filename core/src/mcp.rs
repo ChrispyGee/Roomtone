@@ -1174,7 +1174,13 @@ impl Mcp {
                             let behind = st.update_behind.get(&hid).cloned().unwrap_or_default();
                             let total = st.households.iter().find(|h| h.id == hid).map_or(0, |h| h.rooms.len());
                             let who = if !behind.is_empty() && behind.len() < total { format!(", needed by {}", behind.join(", ")) } else { String::new() };
-                            format!("{label}: version {} is available ({} MB){who}", o.version, o.size / 1_000_000)
+                            let n = if !behind.is_empty() { behind.len() } else { total.max(1) };
+                            format!(
+                                "{label}: version {} is available ({} MB){who}. Installing can take up to {} minutes for {n} speaker(s)",
+                                o.version,
+                                o.size / 1_000_000,
+                                update_minutes(n)
+                            )
                         }
                         Some(UpdateState::Failed(e)) => format!("{label}: couldn't check ({e})"),
                         Some(UpdateState::Progress(p)) => {
@@ -1191,7 +1197,31 @@ impl Mcp {
                                     p.declined.join(", ")
                                 )
                             };
-                            format!("{label}: updating to {}, {} of {} speakers done, {} restarting{stuck}{declined}", p.version, p.done, p.total, p.restarting)
+                            let each = p
+                                .steps
+                                .iter()
+                                .map(|(n, st)| {
+                                    let w = match st {
+                                        UpdateStep::Waiting => "downloading",
+                                        UpdateStep::Restarting => "restarting",
+                                        UpdateStep::Done => "updated",
+                                        UpdateStep::NotStarted => "not started",
+                                        UpdateStep::Declined => "kept the old software",
+                                    };
+                                    format!("{n} {w}")
+                                })
+                                .collect::<Vec<_>>()
+                                .join(", ");
+                            let each = if each.is_empty() { String::new() } else { format!(" ({each})") };
+                            format!(
+                                "{label}: updating to {}, {} of {} speakers done, {} restarting{each}; {} minutes so far, it can take up to {}{stuck}{declined}",
+                                p.version,
+                                p.done,
+                                p.total,
+                                p.restarting,
+                                p.waited / 60,
+                                update_minutes(p.total)
+                            )
                         }
                         Some(UpdateState::Finished(v)) => format!("{label}: updated to {v}"),
                         Some(UpdateState::Unfinished(p)) if !p.declined.is_empty() => {

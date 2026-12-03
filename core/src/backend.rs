@@ -696,7 +696,16 @@ fn install_update(b: &Backend, ctx: &Waker, hid: &str, offer: &speaker::UpdateOf
         s.toast(crate::t!("Some speakers didn't take the update: {rooms}", rooms = failed.join("; ")), true);
     }
     s.toast(crate::t!("Update started. Speakers download it and restart one by one; they're back in about 10 minutes."), false);
-    UpdateState::Progress(UpdateProgress { version: offer.version.clone(), total, done: 0, restarting: 0, stuck: vec![], declined: vec![] })
+    UpdateState::Progress(UpdateProgress {
+        version: offer.version.clone(),
+        total,
+        done: 0,
+        restarting: 0,
+        stuck: vec![],
+        declined: vec![],
+        steps: rooms.iter().map(|(_, _, n)| (n.clone(), UpdateStep::Waiting)).collect(),
+        waited: 0,
+    })
 }
 
 /// The build id of a build such as "98.0-82170" (`None`: not in that form). Only the id after
@@ -852,7 +861,19 @@ fn track_update_to(
             })
             .collect();
         let declined: Vec<String> = declined_ix.iter().map(|&i| names[i].clone()).collect();
-        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck, declined };
+        let steps: Vec<(String, UpdateStep)> = (0..total)
+            .map(|i| {
+                let step = match &builds[i] {
+                    Some(v) if build_reached(v, goal(i)) => UpdateStep::Done,
+                    _ if declined_ix.contains(&i) => UpdateStep::Declined,
+                    None => UpdateStep::Restarting,
+                    Some(_) if stuck.contains(&names[i]) => UpdateStep::NotStarted,
+                    Some(_) => UpdateStep::Waiting,
+                };
+                (names[i].clone(), step)
+            })
+            .collect();
+        let progress = UpdateProgress { version: version.to_string(), total, done, restarting, stuck, declined, steps, waited: start.elapsed().as_secs() };
         if done == total {
             return UpdateState::Finished(version.to_string());
         }
@@ -5661,6 +5682,44 @@ mod unit {
             UpdateState::Unfinished(p) => assert!(p.stuck.is_empty()),
             other => panic!("expected Unfinished, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn each_speakers_own_step_is_reported_while_an_update_runs() {
+        let b = demo_backend();
+        let (hid, names): (String, Vec<String>) = {
+            let s = b.lock();
+            (s.households[0].id.clone(), s.households[0].rooms.iter().map(|r| r.name.clone()).collect())
+        };
+        assert!(names.len() >= 3);
+        // Room 0 has updated, room 1 is down, the rest still answer on the old software.
+        let probe = |_: usize, i: usize, _: &str| -> Option<String> {
+            match i {
+                0 => Some("new".to_string()),
+                1 => None,
+                _ => Some("old".to_string()),
+            }
+        };
+        let state = track_update(
+            &b,
+            &Waker::none(),
+            &hid,
+            "new",
+            &probe,
+            Timing { every: Duration::from_millis(5), give_up: Duration::from_millis(60), stall_after: Duration::from_secs(60) },
+        );
+        let UpdateState::Unfinished(p) = state else { panic!("expected Unfinished, got {state:?}") };
+        assert_eq!(p.steps.len(), names.len());
+        assert_eq!(p.steps[0], (names[0].clone(), UpdateStep::Done));
+        assert_eq!(p.steps[1], (names[1].clone(), UpdateStep::Restarting));
+        assert_eq!(p.steps[2], (names[2].clone(), UpdateStep::Waiting));
+    }
+
+    #[test]
+    fn the_time_estimate_grows_with_the_number_of_speakers_but_never_drops_below_ten_minutes() {
+        assert_eq!(update_minutes(1), 10);
+        assert_eq!(update_minutes(2), 12);
+        assert_eq!(update_minutes(5), 30);
     }
 
     #[test]

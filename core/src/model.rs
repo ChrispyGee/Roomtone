@@ -904,6 +904,32 @@ pub struct UpdateProgress {
     /// before, a few minutes ago: they took the request but didn't install it (the release may not
     /// be one they can run).
     pub declined: Vec<String>,
+    /// Each followed room and where its own update stands, in the order the rooms were sent it.
+    pub steps: Vec<(String, UpdateStep)>,
+    /// Seconds since the update was sent.
+    pub waited: u64,
+}
+
+/// Where one room's update stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateStep {
+    /// Sent the update and still answering on the old software (downloading, or about to restart).
+    Waiting,
+    /// Not answering just now: most likely restarting.
+    Restarting,
+    /// Reports the new software.
+    Done,
+    /// Never seen starting the update.
+    NotStarted,
+    /// Restarted and came back on the old software.
+    Declined,
+}
+
+/// A rough upper bound, in minutes, for updating `speakers` rooms: speakers download and restart
+/// one after another more often than not, and one took about 2 minutes while five took about 30
+/// (reports from the speakers' owners). Never under 10, the figure the app has always quoted.
+pub fn update_minutes(speakers: usize) -> usize {
+    (speakers * 6).max(10)
 }
 
 /// A sign-in to a streaming service in progress.
