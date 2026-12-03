@@ -11,7 +11,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 - **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
 
 ### Fixed
-- **A station's internal name is no longer shown as the song title.** Some streams, such as BBC Radio 4, report an id like `bbc_radio_fourfm` where the title should be; Roomtone now shows the station name instead.
+- **A station's internal name is no longer shown as the song title.** Some streams, such as BBC Radio 4, report an id like `bbc_radio_fourfm-audio=320000.norewind` where the title should be; Roomtone now shows the station name instead.
 - **Restoring a damaged backup gives a plain message.** A cut-off or damaged backup file no longer shows a technical parser error; it says the file isn't readable and suggests making a new backup. Found testing the Android app.
 - **Radio services with no home page list their stations.** Opening BBC Sounds (and similar services) used to show "Nothing here"; it now lists its stations, and search narrows them.
 - **Search no longer hides a connected music service.** Results were filled source by source, so a source with many hits (the free archive) used up the whole result limit before a connected service like Spotify was reached. Sources now take turns.

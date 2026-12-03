@@ -111,11 +111,12 @@ pub fn poll_group(ip: &str, full: bool) -> R<GroupPoll> {
     Ok(out)
 }
 
-/// A station's internal name such as `bbc_radio_fourfm`: lower-case letters, digits and underscores
-/// with at least one underscore and no spaces. Real titles don't look like that, so a stream that
-/// reports one is shown under its station name instead.
+/// A station's internal name such as `bbc_radio_fourfm` or `bbc_radio_fourfm-audio=320000.norewind`:
+/// lower-case letters, digits and `_ - . =` with an underscore or an equals sign in it, and no
+/// spaces. Real titles don't look like that, so a stream that reports one is shown under its
+/// station name instead.
 pub(crate) fn looks_like_stream_id(s: &str) -> bool {
-    s.len() >= 6 && s.contains('_') && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    s.len() >= 6 && (s.contains('_') || s.contains('=')) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-.=".contains(c))
 }
 
 /// Whether an alarm is ringing: the speaker answers with the alarm's id; with none ringing it
@@ -879,6 +880,7 @@ mod unit {
         use super::looks_like_stream_id as id;
         assert!(id("bbc_radio_fourfm"));
         assert!(id("bbc_6music"));
+        assert!(id("bbc_radio_fourfm-audio=320000.norewind"));
         assert!(!id("Radio 4"));
         assert!(!id("Hey Jealousy"));
         assert!(!id("jealousy"));
