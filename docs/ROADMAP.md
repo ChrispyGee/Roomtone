@@ -106,3 +106,34 @@ Roughly in order of value. Discuss in an issue before starting the big ones.
 28. **Windows distribution: the Microsoft Store (shipped, 2026-11-24) and winget (open)**: Roomtone is in the Microsoft Store (certified; Microsoft signs the package). Each release tag now builds the Store package and submits it for certification automatically, and the workflow has a *status* choice to ask where the latest submission stands (see [MICROSOFT_STORE.md](MICROSOFT_STORE.md)); the Store client secret expires, so renew it before then. The GitHub installer stays unsigned (item 1). A winget manifest is made at each release but not yet published (item 6). Raised 2026-11-23.
 
 29. **Keep favorites and playlists in step between systems (steps 1 and 2 built in 0.9.7, demo only; step 3 not built)**: *Settings › Backups › Keep systems in step* previews and adds what each system is missing, one way or both ways, for favorites, playlists and alarms (not per-item copy, and no room mapping for alarms: they match by name). Still to do: try it on a real S1 and S2 pair, per-item *Copy to…* on the Favorites and Playlists pages, an alarm room mapping, flagging service favorites a system can't play, and the *Keep in step* switch (step 3). Original recommendation, 2026-11-25: a home with an S1 and an S2 system has two separate sets of favorites, playlists and alarms, and the Sonos apps don't share them. Roomtone already holds both systems and has the pieces: it reads a system's lists, compares by title and address (the restore's duplicate check) and adds without deleting. Build it in three small steps, each safe on its own. **(1) *Copy to another system*** on Favorites and Playlists (and a *Copy to…* in the room's ⋯ menu for alarms): pick items, pick a target system, see a preview of what would be added and what the target already has, then confirm; adds only. It reuses the backup/restore code with a live system as the source instead of a file. **(2) *Sync these systems***: choose two or more systems and which lists (favorites, playlists, alarms by room name, scenes); Roomtone shows, per system, what it is missing from the others, and adds it after a confirmation. It is a union: it never changes or removes anything, so deleting an item in one system has to be done in each (say so in the window). **(3) Optional *Keep in step* switch** (off by default) that offers a sync when Roomtone starts or a list changes, still only after the person confirms, never silently writing to speakers. Things to settle first: streaming-service favorites carry the service's account number (`sn`) and only play on a system where that service is connected, so skip or flag them when the target lacks it (this is also item 2's open problem); radio stations, library items and playlists of local songs copy cleanly; S1 and S2 saved playlists use the same calls, but check on real speakers; alarms need matching room names, so offer a room mapping (Kitchen → Kitchen) rather than guessing; a one-way *copy* is simpler to explain than a two-way sync, so ship (1) first. Settings that are Roomtone's own (stations, podcasts, saved groups, scenes) are already shared by both systems and need nothing.
+
+### From the Sonos 27.5 app comparison (December 2026)
+
+Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. Grouped in waves, in the order to do them. Everything that needs a soundbar, sub or surround set is **experimental**: the maintainer has none to test on. The phone side of each is in the phone repo's roadmap.
+
+**Wave 1: surface and verify what exists**
+
+22. **Home-theatre controls on every screen (experimental).** The core already reads and sets sub, surround levels, height, lip-sync and the Trueplay switch (item 11). Check the desktop window shows them all, in the same words as the phones, and keep the *untried on real hardware* label until someone with a soundbar reports. Thread asks: centre and surround level, left/right surround balance, switching a surround pair between surround and stereo, a real equaliser.
+23. **Lip-sync beyond soundbars (research first).** `audio_delay` is only offered where the model is a soundbar. People ask for it on a Port feeding an AV receiver. Find out whether a Port or Amp answers `AudioDelay`; if it doesn't, drop this.
+
+**Wave 2: new playback features, S1 and S2 alike**
+
+24. **Move playback to another room** (Sonos's *Play to*, and Sonos's default behaviour: **the music moves, the source room stops**). A core command (`move_playback`, a changing tool, in the demo system too): carry over the queue and position, or the stream, the volume stays with the room, the source stops. Across S1 and S2 it uses play along's copy logic. Rooms menu item on every screen.
+25. **Reorder favorites.** The speakers have no reorder call, so keep the order locally (`config.json`, `#[serde(default)]`, part of backups) and apply it wherever favorites, playlists or stations are listed; drag handle on the desktop window. A different machine shows its own order unless the backup is restored (accepted).
+26. **Shuffle and repeat when you start something.** Ask or remember per kind (album, playlist, station) instead of inheriting whatever the room was last set to.
+27. **Ask which room on open.** An off-by-default setting: after the app has been idle a while, ask which room to control.
+28. **Stereo or spatial per album (check first).** Only if the sources report a spatial mix; otherwise drop.
+
+**Wave 3: reliability**
+
+29. **System health.** Per speaker: last answered, wired or wireless, software, and speakers in one system on different versions; a plain "what to try" (closer to the router, restart it, check the cable). Mostly built from what the polls already read. The thread's loudest unanswered complaints: speakers dropping off Wi-Fi, Ethernet speakers losing AirPlay, speakers vanishing.
+30. **Update awareness.** Per-speaker progress and a "this can take 30 minutes for five speakers" note when updating.
+
+**Wave 4: reach**
+
+31. **Hide sources you don't use** (Sonos Radio and other services), per system.
+32. **Scenes as Shortcuts and Control Center actions** on iOS and Android (the phone roadmap holds the work); the desktop part is a command-line and assistant parity check.
+33. **Say what the desktop app offers.** Sonos's Mac app is described as unmaintained in the thread. A README and store-listing section on the maintained desktop app; no code. Keep to one honest post if announced on r/sonos (its rules forbid repeatedly promoting third-party controllers).
+
+**Not planned:** Trueplay measuring on phones, Atmos handling, AirPlay lossless, voice assistants, hardware wishes (quad subs, active front drivers on an Era 300 in surround).
+
