@@ -45,6 +45,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
+        env:
+          ROOMTONE_RELEASE: "1"
         run: cargo build --release --locked
       - name: Package
         shell: pwsh

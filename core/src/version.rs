@@ -7,6 +7,23 @@
 
 use std::time::Duration;
 
+/// The version number alone (`0.9.7`): what the update check compares.
+pub const NUMBER: &str = env!("CARGO_PKG_VERSION");
+
+/// The build identifier of a test build (a commit, plus `.dirty` for uncommitted changes), or
+/// `None` for a release build.
+pub fn build_id() -> Option<&'static str> {
+    Some(env!("ROOMTONE_BUILD_ID")).filter(|id| !id.is_empty())
+}
+
+/// What to show a person: `0.9.7` for a release, `0.9.7+abc1234` for a test build.
+pub fn full() -> String {
+    match build_id() {
+        Some(id) => format!("{NUMBER}+{id}"),
+        None => NUMBER.to_string(),
+    }
+}
+
 /// How long to wait between automatic checks.
 pub const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -179,6 +196,16 @@ pub fn fetch_over_https(url: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod unit {
+    #[test]
+    fn a_test_build_shows_its_build_id_after_the_version_number() {
+        let full = full();
+        assert!(full.starts_with(NUMBER));
+        match build_id() {
+            Some(id) => assert_eq!(full, format!("{NUMBER}+{id}")),
+            None => assert_eq!(full, NUMBER),
+        }
+    }
+
     use super::*;
 
     #[test]

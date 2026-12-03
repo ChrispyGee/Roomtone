@@ -221,7 +221,7 @@ impl Backup {
     /// speaker-side sections are then left out (and say so in the notes).
     pub fn build(system: Option<&dyn SystemAccess>, cfg: &Config, sections: Sections, now: u64) -> (Backup, Vec<String>) {
         let mut notes = vec![];
-        let mut b = Backup { roomtone_backup: FORMAT, created: now, app_version: env!("CARGO_PKG_VERSION").to_string(), ..Default::default() };
+        let mut b = Backup { roomtone_backup: FORMAT, created: now, app_version: crate::version::full(), ..Default::default() };
         match system {
             Some(sys) => {
                 b.system = SystemInfo { generation: sys.generation(), rooms: sys.rooms().into_iter().map(|(_, n)| n).collect() };

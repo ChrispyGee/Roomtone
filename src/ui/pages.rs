@@ -2830,7 +2830,7 @@ impl App {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Roomtone").size(22.0).strong().color(TEXT()));
-                        chip(ui, &t!("Version {version}", version = env!("CARGO_PKG_VERSION")), ACCENT());
+                        chip(ui, &t!("Version {version}", version = roomtone_core::version::full()), ACCENT());
                         chip(ui, &format!("{} · {}", crate::help::platform(), std::env::consts::ARCH), TEXT_DIM());
                     });
                     ui.label(RichText::new(t!("A modern controller for S1 and S2 speaker systems")).size(13.0).color(TEXT_DIM()));

@@ -112,7 +112,7 @@ Settings are kept in: {dir}
 Every setting explained: {guide}
 Source code, issues and releases: {repo}
 ",
-        version = env!("CARGO_PKG_VERSION"),
+        version = crate::version::full(),
         platform = platform(),
         dir = data_dir(),
         guide = settings_guide_url(),
