@@ -122,7 +122,7 @@ Found by reading Sonos's 27.5 release notes and the r/sonos thread about them. G
 25. **Reorder favorites (built: core, desktop menu and assistant tool; phone drag handles still to do).** The speakers have no reorder call, so keep the order locally (`config.json`, `#[serde(default)]`, part of backups) and apply it wherever favorites, playlists or stations are listed; drag handle on the desktop window. A different machine shows its own order unless the backup is restored (accepted).
 26. **Shuffle when you start something (built: a remembered choice for albums and for playlists, in Settings and `set_start_mode`; repeat and stations not covered, and no ask-each-time prompt: it would slow every start).** Original: ask or remember per kind (album, playlist, station) instead of inheriting whatever the room was last set to.
 27. **Ask which room on open.** An off-by-default setting: after the app has been idle a while, ask which room to control.
-28. **Stereo or spatial per album (check first).** Only if the sources report a spatial mix; otherwise drop.
+28. **Stereo or spatial per album: dropped (checked December 2026).** Nothing the core reads (the speakers' browse and now-playing data, and the music services' search results) says whether an album is stereo or a spatial mix, and `Item` has no such field, so there is nothing to show. Revisit only if a source starts reporting it.
 
 **Wave 3: reliability**
 
