@@ -2690,6 +2690,8 @@ impl App {
             1 => {
                 self.volume_step_card(ui, s);
                 ui.add_space(14.0);
+                self.start_modes_card(ui, s);
+                ui.add_space(14.0);
                 self.volume_limits_card(ui, s);
                 ui.add_space(14.0);
                 self.history_card(ui, s);
@@ -3827,6 +3829,25 @@ impl App {
         if on != s.config.show_lyrics {
             self.send(Cmd::SetLyrics(on));
         }
+    }
+
+    /// What shuffle does when an album or playlist is started.
+    fn start_modes_card(&mut self, ui: &mut Ui, s: &AppState) {
+        section_title(ui, t!("When I start an album or playlist"));
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            for (kind, label) in [("album", t!("Album")), ("playlist", t!("Playlist"))] {
+                let now = s.config.start_modes.get(kind).cloned().unwrap_or_default();
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(label).color(TEXT()));
+                    for (mode, text) in [("", t!("Leave shuffle as it is")), ("shuffle", t!("Shuffle it")), ("order", t!("Play in order"))] {
+                        if filter_chip(ui, text, now == mode).clicked() && now != mode {
+                            self.send(Cmd::SetStartMode(kind.to_string(), mode.to_string()));
+                        }
+                    }
+                });
+            }
+        });
     }
 
     /// The switch for looking up the years of albums that have none.

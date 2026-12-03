@@ -607,6 +607,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::LinkGroups(..)
         | Cmd::MovePlayback(..)
         | Cmd::MoveItem(..)
+        | Cmd::SetStartMode(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
