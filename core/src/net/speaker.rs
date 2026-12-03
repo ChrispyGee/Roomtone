@@ -83,7 +83,7 @@ pub fn poll_group(ip: &str, full: bool) -> R<GroupPoll> {
     if now.art.is_none() {
         now.art = media.as_ref().and_then(|x| x.art.clone());
     }
-    if now.title.starts_with("x-sonosapi") || now.title.starts_with("ZPSTR_") {
+    if now.title.starts_with("x-sonosapi") || now.title.starts_with("ZPSTR_") || (now.is_stream && looks_like_stream_id(&now.title)) {
         now.title = now.source.clone();
     }
     // Stations sometimes report their internal address as the album; show the station instead.
@@ -109,6 +109,14 @@ pub fn poll_group(ip: &str, full: bool) -> R<GroupPoll> {
     // An alarm can only be ringing while the group plays, so the extra request is made only then.
     out.alarm_ringing = Some(may_be_ringing(&out.now.transport) && alarm_is_ringing(ip));
     Ok(out)
+}
+
+/// A station's internal name such as `bbc_radio_fourfm` or `bbc_radio_fourfm-audio=320000.norewind`:
+/// lower-case letters, digits and `_ - . =` with an underscore or an equals sign in it, and no
+/// spaces. Real titles don't look like that, so a stream that reports one is shown under its
+/// station name instead.
+pub(crate) fn looks_like_stream_id(s: &str) -> bool {
+    s.len() >= 6 && (s.contains('_') || s.contains('=')) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-.=".contains(c))
 }
 
 /// Whether an alarm is ringing: the speaker answers with the alarm's id; with none ringing it
@@ -867,6 +875,18 @@ pub fn begin_update(ip: &str, url: &str) -> R<()> {
 
 #[cfg(test)]
 mod unit {
+    #[test]
+    fn a_stations_internal_name_is_not_a_title() {
+        use super::looks_like_stream_id as id;
+        assert!(id("bbc_radio_fourfm"));
+        assert!(id("bbc_6music"));
+        assert!(id("bbc_radio_fourfm-audio=320000.norewind"));
+        assert!(!id("Radio 4"));
+        assert!(!id("Hey Jealousy"));
+        assert!(!id("jealousy"));
+        assert!(!id("a_b"));
+    }
+
     #[test]
     fn a_room_lists_its_bonded_sub_and_surrounds() {
         let state = r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_BAR" ID="RINCON_BAR:1">
