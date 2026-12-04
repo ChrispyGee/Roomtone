@@ -21,6 +21,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 - **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
 
 ### Fixed
+- **A speaker on the last build its kind can take is no longer offered an update.** A Play:3 on `86.12-83150` (the manifest's last image for older models) was still shown *Version 98.1-83231 is available*, because with nothing newer fitting it the goal fell back to the offer's build; *Update now* then restarted it for nothing. Now, when the manifest lists the speaker's own build as the end of an image that fits it and no newer image fits, that build is its goal and it counts as up to date. Checked on the real S2 system.
 - **A station's internal name is no longer shown as the song title.** Some streams, such as BBC Radio 4, report an id like `bbc_radio_fourfm-audio=320000.norewind` where the title should be; Roomtone now shows the station name instead.
 - **Restoring a damaged backup gives a plain message.** A cut-off or damaged backup file no longer shows a technical parser error; it says the file isn't readable and suggests making a new backup. Found testing the Android app.
 - **Radio services with no home page list their stations.** Opening BBC Sounds (and similar services) used to show "Nothing here"; it now lists its stations, and search narrows them.
