@@ -90,6 +90,12 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"service": {"type": "string", "description": "e.g. Spotify"}}, "required": ["service"]}),
             true,
         ),
+        (
+            "hide_service",
+            "Hide a streaming service or free source from Roomtone's lists and search, or show it again. Does not sign out of it or touch the speakers.",
+            json!({"type": "object", "properties": {"service": {"type": "string", "description": "e.g. Sonos Radio"}, "hidden": {"type": "boolean", "default": true}}, "required": ["service"]}),
+            true,
+        ),
         ("list_services", "The streaming services and free sources, and whether each is connected, ready to connect, favorites only or switched on.", json!({"type": "object", "properties": {}}), false),
         (
             "check_service",
@@ -762,6 +768,16 @@ impl Mcp {
                     Some(l) if l.done => Ok(format!("{} is connected.", l.name)),
                     Some(l) => Ok(format!("Waiting for approval for {}. {}\n{}", l.name, l.url, if l.code.is_empty() { String::new() } else { format!("Code: {}", l.code) })),
                 }
+            }
+            "hide_service" => {
+                let wanted = str_arg("service").unwrap_or_default();
+                let (sid, name) = self.find_service(&wanted)?;
+                let hidden = bool_arg("hidden").unwrap_or(true);
+                if self.b.lock().config.service_hidden(sid) == hidden {
+                    return Ok(format!("{name} is already {}.", if hidden { "hidden" } else { "shown" }));
+                }
+                self.wait(Cmd::HideService(sid, hidden))?;
+                Ok(format!("{name} is now {}.", if hidden { "hidden from lists and search" } else { "shown again" }))
             }
             "disconnect_service" => {
                 let wanted = str_arg("service").unwrap_or_default();
