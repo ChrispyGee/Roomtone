@@ -750,6 +750,9 @@ fn goal_from_manifest(manifest: &str, start: &str, header: &str, system: System)
     let (Some(start_key), Some(start_id)) = (version_key(start), build_id(start)) else { return fallback() };
     let Ok(doc) = roxmltree::Document::parse(manifest) else { return fallback() };
     let mut best = (build_id(header), header.to_string(), None::<String>);
+    // Whether some image that fits this speaker ends on its own build, and whether any fits that is newer. A speaker on the last
+    // build the manifest gives its kind (a Play:3 on 86.12-83150 while the system's newest is 98.1-83231) is at its goal.
+    let (mut ends_here, mut newer_fits) = (false, false);
     for image in doc.descendants().filter(|n| n.tag_name().name() == "image") {
         let Some(version) = image.attribute("version") else { continue };
         if image.attribute("is_store").is_some() || image.text().is_none_or(|t| t.trim().is_empty()) {
@@ -760,9 +763,16 @@ fn goal_from_manifest(manifest: &str, start: &str, header: &str, system: System)
         let Some(id) = build_id(version) else { continue };
         // Never a build of the other generation (S1 and S2 software must not be mixed).
         let same_generation = crate::net::discovery::system_from("", version) == system;
+        if from_ok && same_generation {
+            ends_here |= id == start_id;
+            newer_fits |= id > start_id;
+        }
         if from_ok && same_generation && id > start_id && best.0.is_none_or(|b| id < b) {
             best = (Some(id), version.to_string(), image.text().map(|t| t.trim().to_string()).filter(|u| update_url_ok(u)));
         }
+    }
+    if ends_here && !newer_fits {
+        return (start.to_string(), None);
     }
     (best.1, best.2)
 }
@@ -5857,7 +5867,12 @@ mod unit {
             <image model="13" fromver_max="57.5-87009" version="57.5-87010">http://x/c</image>
         </update_list></update_manifest>"#;
         assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).0, "86.12-83150", "an older model ends on its own newest image");
-        assert_eq!(goal_from_manifest(manifest, "86.12-83150", "98.1-83231", System::S2).0, "98.1-83231", "nothing newer applies: the offer's build");
+        assert_eq!(
+            goal_from_manifest(manifest, "86.12-83150", "98.1-83231", System::S2).0,
+            "86.12-83150",
+            "the last build the manifest gives this kind of speaker: it is at its goal"
+        );
+        assert_eq!(goal_from_manifest(manifest, "98.1-83231", "98.1-83231", System::S2).0, "98.1-83231", "already on the offer");
         assert_eq!(
             goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S2).1.as_deref(),
             Some("http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150"),
@@ -5866,6 +5881,18 @@ mod unit {
         assert_eq!(goal_from_manifest(manifest, "86.11-82170", "98.1-83231", System::S1), ("98.1-83231".to_string(), None), "an S2 image is never picked for an S1 system");
         assert_eq!(goal_from_manifest("not xml", "86.11-82170", "98.1-83231", System::S2).0, "98.1-83231", "an unreadable manifest falls back");
         assert_eq!(goal_from_manifest(manifest, "unknown", "98.1-83231", System::S2).0, "98.1-83231");
+    }
+
+    #[test]
+    fn a_speaker_that_a_newer_image_fits_is_not_at_its_goal() {
+        // A model the system's newest build does cover: an image to 98.1-83231 fits a speaker on 86.12-83150.
+        let manifest = r#"<update_manifest system_version="98.1-83231" swgen="2"><update_list>
+            <image model="8" fromver_min="73.0-42060" version="86.12-83150">http://update-firmware.sonos.com/firmware/products/players/cep20/x/^86.12-83150</image>
+            <image model="20" fromver_min="86.0-80000" version="98.1-83231">http://update-firmware.sonos.com/firmware/products/players/cep25/x/^98.1-83231</image>
+        </update_list></update_manifest>"#;
+        assert_eq!(goal_from_manifest(manifest, "86.12-83150", "98.1-83231", System::S2).0, "98.1-83231");
+        // And an unknown build, or a manifest that lists nothing for it, still goes to the offer's build.
+        assert_eq!(goal_from_manifest(manifest, "60.0-12345", "98.1-83231", System::S2).0, "98.1-83231");
     }
 
     #[test]
