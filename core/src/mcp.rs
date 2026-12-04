@@ -1011,6 +1011,7 @@ impl Mcp {
                     "position": i + 1,
                     "title": it.title,
                     "detail": it.subtitle(),
+                    "art": it.art,
                     "current": i + 1 == cur && !g.now.is_stream,
                 })).collect::<Vec<_>>()}));
                 if q.is_empty() {
