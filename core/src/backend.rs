@@ -3756,7 +3756,8 @@ fn poller(b: Backend, ctx: Waker) {
         let (phase, selected, others) = {
             let s = b.lock();
             let selected = s.selected_group.clone();
-            let others: Vec<String> = s.household().map(|h| h.groups.iter().map(|g| g.id.clone()).filter(|g| Some(g) != selected.as_ref()).collect()).unwrap_or_default();
+            // Every system is watched, not just the one on show: the phone apps list them all, and without this the other system was only looked at every 20 seconds or so.
+            let others: Vec<String> = s.households.iter().flat_map(|h| h.groups.iter().map(|g| g.id.clone())).filter(|g| Some(g) != selected.as_ref()).collect();
             (s.phase, selected, others)
         };
         match phase {
