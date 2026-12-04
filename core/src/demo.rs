@@ -615,14 +615,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::SetContrast(_)
         | Cmd::SetMenuBar(..)
         | Cmd::SetTheme(_) => {}
-        Cmd::AddFolder(_)
-        | Cmd::RemoveFolder(_)
-        | Cmd::Rescan
-        | Cmd::AddStation(_)
-        | Cmd::RemoveStation(_)
-        | Cmd::Subscribe(_)
-        | Cmd::Unsubscribe(_)
-        | Cmd::SetService(..) => {}
+        Cmd::AddFolder(_) | Cmd::RemoveFolder(_) | Cmd::Rescan | Cmd::AddStation(_) | Cmd::RemoveStation(_) | Cmd::Subscribe(_) | Cmd::Unsubscribe(_) | Cmd::SetService(..) => {}
         Cmd::HideService(sid, hidden) => {
             s.config.hidden_services.retain(|x| x != sid);
             if *hidden {
