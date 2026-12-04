@@ -30,6 +30,9 @@ pub struct Mcp {
     b: Backend,
     /// Things listed to the assistant (favorites, playlists, search results), by reference.
     refs: Arc<Mutex<HashMap<String, Item>>>,
+    /// The last number handed out for each kind of reference. A reference is never given out twice, so a list
+    /// that is shown while a newer one is listed still plays what it shows.
+    ref_next: Arc<Mutex<HashMap<String, usize>>>,
     /// What each connected assistant (by session) follows for changes.
     subs: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
     /// Have the speakers been asked how they're connected (cable or Wi-Fi)? Done once, the first
@@ -319,7 +322,13 @@ fn repeat_word(r: Repeat) -> &'static str {
 
 impl Mcp {
     pub fn new(b: Backend) -> Mcp {
-        Mcp { b, refs: Arc::new(Mutex::new(HashMap::new())), subs: Arc::new(Mutex::new(HashMap::new())), asked_connections: Arc::new(std::sync::atomic::AtomicBool::new(false)) }
+        Mcp {
+            b,
+            refs: Arc::new(Mutex::new(HashMap::new())),
+            ref_next: Arc::new(Mutex::new(HashMap::new())),
+            subs: Arc::new(Mutex::new(HashMap::new())),
+            asked_connections: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
     }
 
     fn settings(&self) -> McpConfig {
@@ -517,17 +526,25 @@ impl Mcp {
     }
 
     fn remember(&self, prefix: &str, items: &[Item]) -> Vec<String> {
+        /// How many references of one kind are kept; older ones are forgotten.
+        const KEEP: usize = 2000;
         let mut refs = self.refs.lock().unwrap_or_else(|e| e.into_inner());
-        refs.retain(|k, _| !k.starts_with(prefix));
-        items
+        let mut next = self.ref_next.lock().unwrap_or_else(|e| e.into_inner());
+        let n = next.entry(prefix.to_string()).or_insert(0);
+        let out: Vec<String> = items
             .iter()
-            .enumerate()
-            .map(|(i, it)| {
-                let r = format!("{prefix}{}", i + 1);
+            .map(|it| {
+                *n += 1;
+                let r = format!("{prefix}{n}");
                 refs.insert(r.clone(), it.clone());
                 r
             })
-            .collect()
+            .collect();
+        let oldest_kept = n.saturating_sub(KEEP);
+        if oldest_kept > 0 {
+            refs.retain(|k, _| k.strip_prefix(prefix).and_then(|d| d.parse::<usize>().ok()).is_none_or(|i| i > oldest_kept));
+        }
+        out
     }
 
     fn list_text(&self, prefix: &str, items: &[Item], empty: &str) -> String {
@@ -1946,14 +1963,35 @@ mod unit {
         assert!(find_room(&s, "zzz").unwrap_err().contains("Rooms:"));
     }
 
+    /// A list with its `[ref]` labels removed, so two listings of the same thing can be compared.
+    fn without_refs(list: &str) -> String {
+        list.lines().map(|l| l.split_once("] ").map_or(l, |(_, t)| t)).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn a_ref_still_means_what_it_did_when_a_newer_list_is_made() {
+        let m = link();
+        let first = ok(&m, "list_favorites", json!({}));
+        let ref_a = first.trim_start_matches('[').split(']').next().unwrap().to_string();
+        let title_a = first.lines().next().unwrap().split("] ").nth(1).unwrap().split(" — ").next().unwrap().to_string();
+        // Another list of the same kind (a second search, a track list) must not re-point the first one.
+        let again = ok(&m, "list_favorites", json!({}));
+        let ref_b = again.trim_start_matches('[').split(']').next().unwrap().to_string();
+        assert_ne!(ref_a, ref_b, "refs are not reused");
+        let played = ok(&m, "play", json!({"room": "Bedroom", "ref": ref_a, "how": "end"}));
+        assert!(played.contains(&title_a) || played.contains("Bedroom"), "{played}");
+        assert!(m.refs.lock().unwrap().get(&ref_a).is_some_and(|i| i.title == title_a), "the old ref still names {title_a}");
+    }
+
     #[test]
     fn browse_favorites_and_play() {
         let m = link();
         let root = ok(&m, "browse", json!({}));
         assert!(root.contains("[b1] Favorites"));
         let favs = ok(&m, "browse", json!({"ref": "b1"}));
-        assert!(favs.contains("[b1]"), "{favs}");
-        assert!(ok(&m, "play", json!({"room": "Bedroom", "ref": "b1"})).contains("Bedroom"));
+        let first = favs.split('[').nth(1).and_then(|r| r.split(']').next()).unwrap_or("").to_string();
+        assert!(first.starts_with('b') && first != "b1", "a new list gets new refs: {favs}");
+        assert!(ok(&m, "play", json!({"room": "Bedroom", "ref": first})).contains("Bedroom"));
         assert!(ok(&m, "list_recent", json!({})).contains("[rec1]"));
         let list = ok(&m, "list_favorites", json!({}));
         assert!(list.contains("[fav1]"));
@@ -2001,11 +2039,11 @@ mod unit {
         assert!(tool(&m, "move_item", json!({"list": "favorites", "position": 0, "new_position": 2})).1, "positions start at 1");
         ok(&m, "move_item", json!({"list": "favorites", "position": 1, "new_position": 3}));
         let after = ok(&m, "list_favorites", json!({}));
-        assert_ne!(before, after);
+        assert_ne!(without_refs(&before), without_refs(&after));
         assert!(m.b.lock().config.item_order.contains_key("FV:2"));
         // Put it back.
         ok(&m, "move_item", json!({"list": "favorites", "position": 3, "new_position": 1}));
-        assert_eq!(ok(&m, "list_favorites", json!({})), before, "{first}");
+        assert_eq!(without_refs(&ok(&m, "list_favorites", json!({}))), without_refs(&before), "{first}");
         m.b.lock().config.item_order.clear();
     }
 
