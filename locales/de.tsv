@@ -1068,3 +1068,8 @@ not started	nicht gestartet
 restarting	startet neu
 updated	aktualisiert
 {elapsed} minutes so far; it can take up to {minutes}.	{elapsed} Minuten bisher; es kann bis zu {minutes} dauern.
+Hidden	Ausgeblendet
+Hide	Ausblenden
+Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Ausblenden entfernt ihn nur aus deinen Listen und der Suche. Es wird nichts abgemeldet, und Favoriten, die du daraus gespeichert hast, spielen weiter.
+Show 1 hidden service	1 ausgeblendeten Dienst anzeigen
+Show {n} hidden services	{n} ausgeblendete Dienste anzeigen

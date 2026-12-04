@@ -1068,3 +1068,8 @@ not started	niet gestart
 restarting	start opnieuw op
 updated	bijgewerkt
 {elapsed} minutes so far; it can take up to {minutes}.	{elapsed} minuten tot nu toe; het kan maximaal {minutes} duren.
+Hidden	Verborgen
+Hide	Verberg
+Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Verbergen haalt hem alleen uit je lijsten en de zoekfunctie. Er wordt niets afgemeld en favorieten die je ervan hebt bewaard, blijven spelen.
+Show 1 hidden service	1 verborgen dienst tonen
+Show {n} hidden services	{n} verborgen diensten tonen

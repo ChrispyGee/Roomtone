@@ -1068,3 +1068,8 @@ not started	no iniciada
 restarting	reiniciando
 updated	actualizado
 {elapsed} minutes so far; it can take up to {minutes}.	{elapsed} minutos hasta ahora; puede tardar hasta {minutes}.
+Hidden	Oculto
+Hide	Ocultar
+Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Ocultar solo lo quita de tus listas y de la búsqueda. No se cierra ninguna sesión y los favoritos que guardaste de él siguen sonando.
+Show 1 hidden service	Mostrar 1 servicio oculto
+Show {n} hidden services	Mostrar {n} servicios ocultos

@@ -442,6 +442,11 @@ pub struct Config {
     pub services: Vec<String>,
     #[serde(default)]
     pub accounts: Vec<Account>,
+    /// Streaming services (by the speakers' service number) the person doesn't want to see: left
+    /// out of More services, Music Library and Search. Nothing is signed out and saved favorites
+    /// from them still play.
+    #[serde(default)]
+    pub hidden_services: Vec<u32>,
     /// Favorites the speakers can't store (albums, artists and folders from this computer,
     /// podcast shows, archive recordings).
     #[serde(default)]
@@ -561,6 +566,7 @@ impl Default for Config {
             podcasts: vec![],
             services: default_services(),
             accounts: vec![],
+            hidden_services: vec![],
             favorites: vec![],
             groups: vec![],
             scenes: vec![],
@@ -730,6 +736,10 @@ impl Config {
 
     pub fn account(&self, sid: u32) -> Option<&Account> {
         self.accounts.iter().find(|a| a.sid == sid)
+    }
+
+    pub fn service_hidden(&self, sid: u32) -> bool {
+        self.hidden_services.contains(&sid)
     }
 
     pub fn service_on(&self, id: &str) -> bool {

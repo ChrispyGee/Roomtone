@@ -105,6 +105,8 @@ pub enum Cmd {
     Subscribe(crate::config::Podcast),
     Unsubscribe(String),
     SetService(String, bool),
+    /// Hide a streaming service (by number) from the lists, or show it again.
+    HideService(u32, bool),
     ConnectService(u32),
     Reconnect,
     CancelLink,
@@ -1446,6 +1448,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::Subscribe(_)
         | Cmd::Unsubscribe(_)
         | Cmd::SetService(..)
+        | Cmd::HideService(..)
         | Cmd::ConnectService(_)
         | Cmd::Reconnect
         | Cmd::GroupRooms(_)
@@ -2804,6 +2807,17 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
                 s.config.services.retain(|x| x != &id);
                 if on {
                     s.config.services.push(id);
+                }
+            }
+            save(b);
+            Ok(None)
+        }
+        Cmd::HideService(sid, hidden) => {
+            {
+                let mut s = b.lock();
+                s.config.hidden_services.retain(|x| *x != sid);
+                if hidden {
+                    s.config.hidden_services.push(sid);
                 }
             }
             save(b);
@@ -5578,6 +5592,17 @@ mod unit {
         s.reconnecting = false;
         s.phase = Phase::Demo;
         assert!(!announcement_is_news(&s, &hello(&ip, true)), "never in the demo");
+    }
+
+    #[test]
+    fn hiding_a_service_is_remembered_and_can_be_undone() {
+        let b = demo_backend();
+        b.send(Cmd::HideService(325, true));
+        b.send(Cmd::HideService(325, true));
+        assert!(wait_for(5, || b.lock().config.service_hidden(325)));
+        assert_eq!(b.lock().config.hidden_services, vec![325], "hiding twice keeps one entry");
+        b.send(Cmd::HideService(325, false));
+        assert!(wait_for(5, || !b.lock().config.service_hidden(325)));
     }
 
     #[test]

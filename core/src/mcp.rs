@@ -875,6 +875,9 @@ impl Mcp {
                     if self.b.lock().config.account(sid).is_none() {
                         return Err(format!("{name} isn't connected. Use connect_service first."));
                     }
+                    if self.b.lock().config.service_hidden(sid) {
+                        return Err(format!("{name} is hidden. The person can show it again in Settings › Services."));
+                    }
                     sources = vec![format!("svc:{sid}")];
                 }
                 self.b.send(Cmd::Search(q.clone()));
