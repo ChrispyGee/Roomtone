@@ -465,7 +465,7 @@ Quick checks that a change hasn't broken behaviour. Each needs no real speakers 
 
 1. `cargo test` passes: 103 unit tests, including that every phrase is translated and placeholders are kept.
 2. `roomtone --screenshot shots/x.png` saves a non-blank picture of the demo system within a few seconds.
-3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 73 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 76 with every switch on) and 24 when look-only.
+3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 74 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 77 with every switch on) and 24 when look-only.
 4. With the link off, `tools/call` answers error −32001.
 5. Over HTTP, a request without the key gets 401, one with `Origin: https://example.com` gets 403, and `--mcp-off` closes the port within ~2 s.
 6. In the demo: `play_along` from "Living Room" to "Office", then `playback next` on Living Room, changes Office's track too.

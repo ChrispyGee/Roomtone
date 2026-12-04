@@ -409,6 +409,7 @@ pub fn load(s: &mut AppState) {
     };
     s.music_services = vec![
         svc(254, "TuneIn", "Anonymous"),
+        svc(303, "Sonos Radio", "Anonymous"),
         svc(325, "BBC Sounds", "AppLink"),
         svc(239, "Audible", "AppLink"),
         svc(230, "NTS Radio", "Anonymous"),
@@ -621,8 +622,13 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::RemoveStation(_)
         | Cmd::Subscribe(_)
         | Cmd::Unsubscribe(_)
-        | Cmd::SetService(..)
-        | Cmd::HideService(..) => {}
+        | Cmd::SetService(..) => {}
+        Cmd::HideService(sid, hidden) => {
+            s.config.hidden_services.retain(|x| x != sid);
+            if *hidden {
+                s.config.hidden_services.push(*sid);
+            }
+        }
         Cmd::PlayItem(gid, item, how) => {
             if item.is_stream() {
                 let now = match item.uri.strip_prefix("demo-radio:") {

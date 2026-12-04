@@ -1747,8 +1747,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 76);
-        assert_eq!(all, 73, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 77);
+        assert_eq!(all, 74, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -2145,6 +2145,13 @@ mod unit {
         ok(&m, "remove_station", json!({"station": "Test FM"}));
         let services = ok(&m, "list_services", json!({}));
         assert!(services.contains("Apple Music: favorites only"));
+        assert!(tool(&m, "hide_service", json!({"service": "Not a service"})).1);
+        ok(&m, "hide_service", json!({"service": "Sonos Radio"}));
+        assert!(wait_for(5, || m.b.lock().config.service_hidden(303)));
+        assert!(ok(&m, "list_services", json!({})).contains("hidden by the person"));
+        assert!(ok(&m, "hide_service", json!({"service": "Sonos Radio"})).contains("already hidden"));
+        ok(&m, "hide_service", json!({"service": "Sonos Radio", "hidden": false}));
+        assert!(wait_for(5, || !m.b.lock().config.service_hidden(303)));
         assert!(tool(&m, "check_service", json!({"service": "Spotify"})).1, "not connected in the test settings");
         assert!(tool(&m, "search", json!({"query": "x", "service": "Spotify"})).1, "searching a service that isn't connected says so");
         m.b.lock().config.mcp.allow_updates = true;
