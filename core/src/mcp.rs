@@ -2238,6 +2238,18 @@ mod unit {
         assert_eq!(followed.len(), 3);
         let mut w = notify::Watcher::new(m.clone());
         assert!(w.poll(&followed).is_empty(), "the first look only records");
+        // The first look also asks the backend to load the room's queue; that answer arrives a
+        // little later (longer on a busy machine) and is a real change, so wait for it before
+        // checking that only ticking leaves things quiet.
+        let mut quiet = 0;
+        for _ in 0..200 {
+            quiet = if w.poll(&followed).is_empty() { quiet + 1 } else { 0 };
+            if quiet >= 3 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(quiet >= 3, "the followed resources never settled");
         assert!(w.poll(&followed).is_empty(), "nothing changed, nothing sent (the song position ticking doesn't count)");
         ok(&m, "set_volume", json!({"room": "Kitchen", "volume": 41}));
         let changed = w.poll(&followed);

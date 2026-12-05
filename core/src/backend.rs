@@ -5611,7 +5611,9 @@ mod unit {
         b.send(Cmd::HideService(325, true));
         b.send(Cmd::HideService(325, true));
         assert!(wait_for(5, || b.lock().config.service_hidden(325)));
-        assert_eq!(b.lock().config.hidden_services, vec![325], "hiding twice keeps one entry");
+        // Other tests share the scratch settings folder and may have hidden another service, so
+        // look only at this one.
+        assert_eq!(b.lock().config.hidden_services.iter().filter(|&&id| id == 325).count(), 1, "hiding twice keeps one entry");
         b.send(Cmd::HideService(325, false));
         assert!(wait_for(5, || !b.lock().config.service_hidden(325)));
     }
