@@ -121,6 +121,8 @@ struct Reply {
     synced_lyrics: Option<String>,
     plain_lyrics: Option<String>,
     instrumental: bool,
+    /// How long the song is, in seconds, as the service has it (search hits carry it).
+    duration: Option<f32>,
 }
 
 /// Turn one service answer into lyrics (`None` when it holds no words at all).
@@ -158,8 +160,25 @@ pub fn find(get: Get, artist: &str, title: &str, album: &str, duration: f32) -> 
     }
     let Some(body) = get("/api/search", &[("track_name", title), ("artist_name", artist)])? else { return Ok(None) };
     let hits: Vec<Reply> = serde_json::from_str(&body).unwrap_or_default();
-    Ok(hits.into_iter().find_map(from_reply))
+    // Several versions of a song can match (live, cover, remix). Prefer the one about as long as the
+    // song that's playing; failing that, the first with any words.
+    let mut with_words: Vec<(Option<f32>, Lyrics)> = hits
+        .into_iter()
+        .filter_map(|h| {
+            let d = h.duration;
+            from_reply(h).map(|l| (d, l))
+        })
+        .collect();
+    if duration > 0.0 {
+        if let Some(at) = with_words.iter().position(|(d, _)| d.is_some_and(|d| (d - duration).abs() <= SAME_LENGTH)) {
+            return Ok(Some(with_words.swap_remove(at).1));
+        }
+    }
+    Ok(with_words.into_iter().next().map(|(_, l)| l))
 }
+
+/// How many seconds longer or shorter a search hit can be and still count as the same recording.
+const SAME_LENGTH: f32 = 5.0;
 
 /// How long the service asks us to wait (`Retry-After`, in seconds), kept to a sensible range.
 /// Only the plain-seconds form is read; anything else gives a short default.
@@ -263,6 +282,18 @@ mod unit {
         let seen = seen.into_inner();
         assert_eq!(seen[0], "/api/get track_name=A Song&artist_name=An Artist&album_name=An Album&duration=201");
         assert_eq!(seen[1], "/api/search track_name=A Song&artist_name=An Artist");
+    }
+
+    #[test]
+    fn a_search_prefers_the_hit_as_long_as_the_song() {
+        let hits = r#"[{"plainLyrics":"live version","duration":412},{"plainLyrics":"no length"},{"plainLyrics":"studio version","duration":201.6},{"plainLyrics":"empty","duration":201}]"#;
+        let get = |path: &str, _: &[(&str, &str)]| Ok(if path == "/api/get" { None } else { Some(hits.to_string()) });
+        // 201 s: the studio version, though it isn't first.
+        assert_eq!(find(&get, "a", "b", "", 201.0).unwrap().unwrap().lines[0].text, "studio version");
+        // Length unknown (0): the first hit with words, as before.
+        assert_eq!(find(&get, "a", "b", "", 0.0).unwrap().unwrap().lines[0].text, "live version");
+        // No hit about that long: still the first with words rather than nothing.
+        assert_eq!(find(&get, "a", "b", "", 90.0).unwrap().unwrap().lines[0].text, "live version");
     }
 
     #[test]
