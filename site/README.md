@@ -6,7 +6,9 @@ A small static site: plain HTML, one stylesheet and one script. No build step, n
 | --- | --- |
 | `index.html` | Home: what it is, why, features, screenshots, assistants and scripts, privacy, questions |
 | `download.html` | Downloads for each computer, first-run steps, how to check a download |
-| `privacy.html` | What the app and this website do and don't send |
+| `privacy.html` | What the app, the phone apps and this website do and don't send |
+| `support.html` | How to get help: the support email, GitHub issues, what to include |
+| `_headers` | Security headers for Cloudflare Pages (content policy and others) |
 | `style.css`, `site.js` | Look (light and dark follow the computer) and the version and download-link fill-in |
 | `img/` | Screenshots (from the demo system, resized from `docs/images/`), and the app icon made with `roomtone --write-icon` |
 
@@ -20,14 +22,21 @@ A small static site: plain HTML, one stylesheet and one script. No build step, n
 
 ## Putting it online
 
-Not done yet. Two ways, both free:
+The address is **`https://roomtone.me`**, hosted on **Cloudflare Pages** (the domain is registered at Cloudflare, so the DNS records are made for you). Steps, in the Cloudflare dashboard:
 
-1. **GitHub Pages** from this repository: *Settings › Pages*, deploy from a branch or from a workflow, folder `site/`. The address is `https://chrispygee.github.io/Roomtone/` until a domain is added (add it under *Pages › Custom domain*, and a `CNAME` file in `site/`).
-2. Any static host (Cloudflare Pages, Netlify and so on): publish the `site/` folder.
+1. *Workers & Pages › Create › Pages › Connect to Git*, pick this repository, branch `main`. **Build command:** none. **Build output directory:** `site`. Each pull request then also gets its own preview address.
+2. *Custom domains* on that project: add `roomtone.me`, and `www.roomtone.me`. Cloudflare adds the DNS records and the HTTPS certificates.
+3. Send `www` to the bare name: *Rules › Redirect Rules*, if hostname equals `www.roomtone.me`, redirect (301) to `https://roomtone.me` keeping the path. (`_redirects` can't match on the host name.)
+4. Leave *Web Analytics* off for the project. The privacy page says there is no analytics.
+5. *Email › Email Routing*: make `support@roomtone.me` forward to your own address (the Support page and the privacy page name it). Replying *from* that address needs a "send as" setup in your mail program.
 
-When there's a domain, also set `og:image` and `og:url` in each page's head to full addresses (for example `https://<domain>/img/social.jpg`) so shared links show a picture.
+`_headers` sets the security headers (a strict content policy that allows only this site and `api.github.com`, which `site.js` asks for the latest release). If you add a script, font or image from another place, add it there too or the browser will block it. The pages carry full `roomtone.me` addresses for `og:url`, `og:image` and the canonical link, so shared links show the picture.
+
+The older option still works: GitHub Pages from `site/` with a workflow, at `https://chrispygee.github.io/Roomtone/` (every link is relative); the canonical link would then point at `roomtone.me`.
 
 ## Choosing a domain
+
+**Decided 2026-12-05: `roomtone.me`**, registered at Cloudflare. It is also the basis of the phone apps' identifiers (for example `me.roomtone.mobile`). The notes below are the research behind the choice and are kept for reference: `roomtone.com`, `.app` and `.co.uk` are taken, and `.music` is restricted to the music community and isn't sold by every registrar.
 
 Checked on 2026-11-21 with DNS and WHOIS lookups. This only shows what *looks* unregistered; confirm at a registrar before getting attached to one.
 
