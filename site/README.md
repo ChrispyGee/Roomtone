@@ -29,6 +29,9 @@ When there's a domain, also set `og:image` and `og:url` in each page's head to f
 
 ## Choosing a domain
 
+**Decided 2026-12-05: `roomtone.me`**, registered at Cloudflare (it is the name used for the phone apps' identifiers, such as `me.roomtone.mobile`). Still to do for the site: point the domain at wherever `site/` is published, set `og:image` and `og:url` to full `https://roomtone.me/...` addresses, and set up a support email address. The notes below are the research behind the choice and are kept for reference; `roomtone.com`, `.app` and `.co.uk` are taken, and `.music` is restricted to the music community and isn't sold by every registrar.
+
+
 Checked on 2026-11-21 with DNS and WHOIS lookups. This only shows what *looks* unregistered; confirm at a registrar before getting attached to one.
 
 | Looks taken | `roomtone.com`, `.app`, `.io`, `.dev`, `.fm`, `.net`, `.org`, `.co`, `.cc`, `.xyz`, `.live`, `.space`, `.site`, `.studio`, `.tools`, `.tech`, `getroomtone.com`, `roomtoneapp.com`, `tryroomtone.com` |
