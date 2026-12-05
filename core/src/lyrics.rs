@@ -55,10 +55,11 @@ pub fn key(artist: &str, title: &str) -> String {
 }
 
 /// Read time-stamped lines (`[01:23.45] words`). Lines may carry several times; tags such as
-/// `[ar:Someone]` are skipped.
+/// `[ar:Someone]` are skipped. A byte-order mark at the start is ignored, a comma works as the
+/// decimal point (`[01:23,45]`), and word-by-word times inside a line (`<01:23.45>`) are dropped.
 pub fn parse_lrc(text: &str) -> Vec<Line> {
     let mut out = Vec::new();
-    for raw in text.lines() {
+    for raw in text.trim_start_matches('\u{feff}').lines() {
         let mut rest = raw.trim();
         let mut times = Vec::new();
         while let Some(r) = rest.strip_prefix('[') {
@@ -74,18 +75,40 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             }
             rest = r[end + 1..].trim_start();
         }
+        let words = without_word_times(rest);
         for t in times {
-            out.push(Line { at: t, text: rest.trim().to_string() });
+            out.push(Line { at: t, text: words.clone() });
         }
     }
     out.sort_by(|a, b| a.at.total_cmp(&b.at));
     out
 }
 
+/// A line's words without the `<mm:ss.cc>` marks some files put before each word.
+fn without_word_times(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find('<') {
+        let after = &rest[start + 1..];
+        match after.find('>') {
+            Some(end) if parse_time(&after[..end]).is_some() => {
+                out.push_str(&rest[..start]);
+                rest = &after[end + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..=start]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn parse_time(s: &str) -> Option<f32> {
     let (m, sec) = s.split_once(':')?;
     let m: u32 = m.trim().parse().ok()?;
-    let sec: f32 = sec.trim().parse().ok()?;
+    let sec: f32 = sec.trim().replace(',', ".").parse().ok()?;
     if !(0.0..60.0).contains(&sec) {
         return None;
     }
@@ -98,6 +121,8 @@ struct Reply {
     synced_lyrics: Option<String>,
     plain_lyrics: Option<String>,
     instrumental: bool,
+    /// How long the song is, in seconds, as the service has it (search hits carry it).
+    duration: Option<f32>,
 }
 
 /// Turn one service answer into lyrics (`None` when it holds no words at all).
@@ -135,8 +160,25 @@ pub fn find(get: Get, artist: &str, title: &str, album: &str, duration: f32) -> 
     }
     let Some(body) = get("/api/search", &[("track_name", title), ("artist_name", artist)])? else { return Ok(None) };
     let hits: Vec<Reply> = serde_json::from_str(&body).unwrap_or_default();
-    Ok(hits.into_iter().find_map(from_reply))
+    // Several versions of a song can match (live, cover, remix). Prefer the one about as long as the
+    // song that's playing; failing that, the first with any words.
+    let mut with_words: Vec<(Option<f32>, Lyrics)> = hits
+        .into_iter()
+        .filter_map(|h| {
+            let d = h.duration;
+            from_reply(h).map(|l| (d, l))
+        })
+        .collect();
+    if duration > 0.0 {
+        if let Some(at) = with_words.iter().position(|(d, _)| d.is_some_and(|d| (d - duration).abs() <= SAME_LENGTH)) {
+            return Ok(Some(with_words.swap_remove(at).1));
+        }
+    }
+    Ok(with_words.into_iter().next().map(|(_, l)| l))
 }
+
+/// How many seconds longer or shorter a search hit can be and still count as the same recording.
+const SAME_LENGTH: f32 = 5.0;
 
 /// How long the service asks us to wait (`Retry-After`, in seconds), kept to a sensible range.
 /// Only the plain-seconds form is read; anything else gives a short default.
@@ -196,6 +238,13 @@ mod unit {
     }
 
     #[test]
+    fn copes_with_word_times_a_byte_order_mark_and_comma_decimals() {
+        let l = parse_lrc("\u{feff}[00:12.00] <00:12.00> Hello <00:12.50> world\r\n[00:20,50]comma\r\n[00:30.00] a < b and c > d");
+        let got: Vec<(f32, &str)> = l.iter().map(|x| (x.at, x.text.as_str())).collect();
+        assert_eq!(got, vec![(12.0, "Hello world"), (20.5, "comma"), (30.0, "a < b and c > d")]);
+    }
+
+    #[test]
     fn rejects_bad_times() {
         assert!(parse_lrc("[00:99] nope\n[xx:10] nope").is_empty());
     }
@@ -233,6 +282,18 @@ mod unit {
         let seen = seen.into_inner();
         assert_eq!(seen[0], "/api/get track_name=A Song&artist_name=An Artist&album_name=An Album&duration=201");
         assert_eq!(seen[1], "/api/search track_name=A Song&artist_name=An Artist");
+    }
+
+    #[test]
+    fn a_search_prefers_the_hit_as_long_as_the_song() {
+        let hits = r#"[{"plainLyrics":"live version","duration":412},{"plainLyrics":"no length"},{"plainLyrics":"studio version","duration":201.6},{"plainLyrics":"empty","duration":201}]"#;
+        let get = |path: &str, _: &[(&str, &str)]| Ok(if path == "/api/get" { None } else { Some(hits.to_string()) });
+        // 201 s: the studio version, though it isn't first.
+        assert_eq!(find(&get, "a", "b", "", 201.0).unwrap().unwrap().lines[0].text, "studio version");
+        // Length unknown (0): the first hit with words, as before.
+        assert_eq!(find(&get, "a", "b", "", 0.0).unwrap().unwrap().lines[0].text, "live version");
+        // No hit about that long: still the first with words rather than nothing.
+        assert_eq!(find(&get, "a", "b", "", 90.0).unwrap().unwrap().lines[0].text, "live version");
     }
 
     #[test]
