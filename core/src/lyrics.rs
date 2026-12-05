@@ -55,10 +55,11 @@ pub fn key(artist: &str, title: &str) -> String {
 }
 
 /// Read time-stamped lines (`[01:23.45] words`). Lines may carry several times; tags such as
-/// `[ar:Someone]` are skipped.
+/// `[ar:Someone]` are skipped. A byte-order mark at the start is ignored, a comma works as the
+/// decimal point (`[01:23,45]`), and word-by-word times inside a line (`<01:23.45>`) are dropped.
 pub fn parse_lrc(text: &str) -> Vec<Line> {
     let mut out = Vec::new();
-    for raw in text.lines() {
+    for raw in text.trim_start_matches('\u{feff}').lines() {
         let mut rest = raw.trim();
         let mut times = Vec::new();
         while let Some(r) = rest.strip_prefix('[') {
@@ -74,18 +75,40 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             }
             rest = r[end + 1..].trim_start();
         }
+        let words = without_word_times(rest);
         for t in times {
-            out.push(Line { at: t, text: rest.trim().to_string() });
+            out.push(Line { at: t, text: words.clone() });
         }
     }
     out.sort_by(|a, b| a.at.total_cmp(&b.at));
     out
 }
 
+/// A line's words without the `<mm:ss.cc>` marks some files put before each word.
+fn without_word_times(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find('<') {
+        let after = &rest[start + 1..];
+        match after.find('>') {
+            Some(end) if parse_time(&after[..end]).is_some() => {
+                out.push_str(&rest[..start]);
+                rest = &after[end + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..=start]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn parse_time(s: &str) -> Option<f32> {
     let (m, sec) = s.split_once(':')?;
     let m: u32 = m.trim().parse().ok()?;
-    let sec: f32 = sec.trim().parse().ok()?;
+    let sec: f32 = sec.trim().replace(',', ".").parse().ok()?;
     if !(0.0..60.0).contains(&sec) {
         return None;
     }
@@ -193,6 +216,13 @@ mod unit {
         let l = parse_lrc("[ar:Nobody]\n[00:12.50] first line\n[01:02.00]second\n[00:05.00][00:30.00] twice\n\nplain words");
         let got: Vec<(f32, &str)> = l.iter().map(|x| (x.at, x.text.as_str())).collect();
         assert_eq!(got, vec![(5.0, "twice"), (12.5, "first line"), (30.0, "twice"), (62.0, "second")]);
+    }
+
+    #[test]
+    fn copes_with_word_times_a_byte_order_mark_and_comma_decimals() {
+        let l = parse_lrc("\u{feff}[00:12.00] <00:12.00> Hello <00:12.50> world\r\n[00:20,50]comma\r\n[00:30.00] a < b and c > d");
+        let got: Vec<(f32, &str)> = l.iter().map(|x| (x.at, x.text.as_str())).collect();
+        assert_eq!(got, vec![(12.0, "Hello world"), (20.5, "comma"), (30.0, "a < b and c > d")]);
     }
 
     #[test]
