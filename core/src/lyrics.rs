@@ -56,9 +56,12 @@ pub fn key(artist: &str, title: &str) -> String {
 
 /// Read time-stamped lines (`[01:23.45] words`). Lines may carry several times; tags such as
 /// `[ar:Someone]` are skipped. A byte-order mark at the start is ignored, a comma works as the
-/// decimal point (`[01:23,45]`), and word-by-word times inside a line (`<01:23.45>`) are dropped.
+/// decimal point (`[01:23,45]`) and so does a colon (`[01:23:45]`), word-by-word times inside a
+/// line (`<01:23.45>`) are dropped, and an `[offset:+500]` tag (milliseconds; positive shows the
+/// words earlier) shifts every line.
 pub fn parse_lrc(text: &str) -> Vec<Line> {
     let mut out = Vec::new();
+    let mut offset_ms = 0.0f32;
     for raw in text.trim_start_matches('\u{feff}').lines() {
         let mut rest = raw.trim();
         let mut times = Vec::new();
@@ -67,7 +70,10 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             match parse_time(&r[..end]) {
                 Some(t) => times.push(t),
                 None if times.is_empty() => {
-                    // A tag like [ar:...]: nothing to show on this line.
+                    // A tag like [ar:...]: nothing to show on this line ([offset:...] shifts the times).
+                    if let Some(ms) = offset_tag(&r[..end]) {
+                        offset_ms = ms;
+                    }
                     rest = "";
                     break;
                 }
@@ -80,8 +86,22 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             out.push(Line { at: t, text: words.clone() });
         }
     }
+    if offset_ms != 0.0 {
+        for l in &mut out {
+            l.at = (l.at - offset_ms / 1000.0).max(0.0);
+        }
+    }
     out.sort_by(|a, b| a.at.total_cmp(&b.at));
     out
+}
+
+/// The shift in milliseconds from the inside of an `[offset:+500]` tag.
+fn offset_tag(tag: &str) -> Option<f32> {
+    let (key, value) = tag.split_once(':')?;
+    if !key.trim().eq_ignore_ascii_case("offset") {
+        return None;
+    }
+    value.trim().trim_start_matches('+').parse::<f32>().ok().filter(|v| v.is_finite())
 }
 
 /// A line's words without the `<mm:ss.cc>` marks some files put before each word.
@@ -108,7 +128,13 @@ fn without_word_times(line: &str) -> String {
 fn parse_time(s: &str) -> Option<f32> {
     let (m, sec) = s.split_once(':')?;
     let m: u32 = m.trim().parse().ok()?;
-    let sec: f32 = sec.trim().replace(',', ".").parse().ok()?;
+    // `01:23:45` has the hundredths after a second colon.
+    let sec = match sec.split_once(':') {
+        Some((whole, frac)) if !frac.trim().is_empty() && frac.trim().bytes().all(|b| b.is_ascii_digit()) => format!("{}.{}", whole.trim(), frac.trim()),
+        Some(_) => return None,
+        None => sec.trim().to_string(),
+    };
+    let sec: f32 = sec.replace(',', ".").parse().ok()?;
     if !(0.0..60.0).contains(&sec) {
         return None;
     }
@@ -242,6 +268,20 @@ mod unit {
         let l = parse_lrc("\u{feff}[00:12.00] <00:12.00> Hello <00:12.50> world\r\n[00:20,50]comma\r\n[00:30.00] a < b and c > d");
         let got: Vec<(f32, &str)> = l.iter().map(|x| (x.at, x.text.as_str())).collect();
         assert_eq!(got, vec![(12.0, "Hello world"), (20.5, "comma"), (30.0, "a < b and c > d")]);
+    }
+
+    #[test]
+    fn reads_a_colon_before_the_hundredths_and_an_offset_tag() {
+        let l = parse_lrc("[00:12:50] a\n[offset:+500]\n[00:30.00] b");
+        assert_eq!(l, vec![Line { at: 12.0, text: "a".into() }, Line { at: 29.5, text: "b".into() }]);
+        // A negative offset shows the words later; times never go below zero.
+        let l = parse_lrc("[Offset: -250]\n[00:00.10] a\n[00:10.00] b");
+        assert_eq!(l, vec![Line { at: 0.35, text: "a".into() }, Line { at: 10.25, text: "b".into() }]);
+        let l = parse_lrc("[offset:+500]\n[00:00.20] a");
+        assert_eq!(l[0].at, 0.0);
+        // Junk after a second colon, or an offset that isn't a number, is ignored.
+        assert!(parse_lrc("[00:12:ab] x").is_empty());
+        assert_eq!(parse_lrc("[offset:soon]\n[00:01.00] x")[0].at, 1.0);
     }
 
     #[test]
