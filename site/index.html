@@ -73,6 +73,7 @@
     <div class="grid">
       <div class="card"><h3>All your speakers in one place</h3><p>Speakers are found automatically, old and new, and shown together. Software updates stay on the right side: S1 gets S1 software.</p></div>
       <div class="card"><h3>Rooms and groups</h3><p>Group and room volume, saved groups like "Downstairs", group all, pause all.</p></div>
+      <div class="card"><h3>Stereo pairs (experimental)</h3><p>Make a stereo pair from two matching speakers, or split one, from Settings. It stays off until you switch it on, and so far it has been tried on only one real pair. Assistants can also set a pair's left-right balance.</p></div>
       <div class="card"><h3>Music from everywhere</h3><p>Your speakers' library, folders on this computer, favorites, playlists, internet radio, podcasts, the Internet Archive and streaming services. One search box covers them all.</p></div>
       <div class="card"><h3>Scenes</h3><p>One click sets up a set of rooms: who plays together, how loud, what plays and when it stops. "Movie night" is a button.</p></div>
       <div class="card"><h3>Playback that goes further</h3><p>Queue editing, shuffle, repeat, crossfade, sleep timer, line-in and TV inputs, alarms and room sound settings.</p></div>
@@ -105,10 +106,49 @@
       </div>
       <img src="img/scenes.jpg" width="1600" height="1018" alt="Roomtone's Scenes page with saved scenes as buttons" loading="lazy">
     </div>
+    <div class="two" style="margin-top:72px">
+      <div>
+        <h2>Know what to try when a speaker goes quiet</h2>
+        <p class="lead" style="margin-left:0">Roomtone checks your speakers every few seconds. When one stops answering while the others still do, it says what to try first.</p>
+        <ul class="ticks">
+          <li><b>Wired or wireless</b>, shown for each room, read from the speaker's own network counters.</li>
+          <li><b>Plain advice</b>: check the cable, move it closer to the router, unplug it for ten seconds.</li>
+          <li><b>Mixed software</b> is pointed out when speakers in one system are on different versions.</li>
+        </ul>
+        <p class="fine" style="text-align:left">The picture is the demo system, with one made-up room switched off.</p>
+      </div>
+      <img src="img/health.jpg" width="1011" height="1055" alt="Roomtone's Your speakers window: Living Room responding and wired, Kitchen not responding, with advice to check its power and network cable" loading="lazy">
+    </div>
+    <div class="two flip" style="margin-top:72px">
+      <div>
+        <h2>Can't find your speakers?</h2>
+        <p class="lead" style="margin-left:0">A guided check that only looks: nothing on your speakers is changed.</p>
+        <ul class="ticks">
+          <li>Checks that this computer is on a home network, and repeats the search.</li>
+          <li>Asks every speaker it knows whether it answers, and whether it is on the same network.</li>
+          <li>Gives advice that matches what it found, lets you add a speaker by its address, and makes a report you can copy when you ask for help.</li>
+        </ul>
+      </div>
+      <img src="img/finder.jpg" width="1110" height="1390" alt="Roomtone's Can't find your speakers window listing which speakers answered, things to check, and a box to add a speaker by address" loading="lazy">
+    </div>
   </div>
 </section>
 
-<section id="assistants">
+<section id="compare">
+  <div class="wrap">
+    <div class="center">
+      <h2>Roomtone and the Sonos app</h2>
+      <p class="lead">Roomtone is for the everyday listening. A few jobs still belong in the speaker maker's own app.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Do it in Roomtone</h3><p>Control S1 and S2 speakers in one window. Play the same music on both with <em>Play along</em>. Edit the queue, set up scenes, set alarms and sleep timers, and use favorites, playlists, internet radio and podcasts. Back up your favorites, playlists and alarms. Run it from the command line or by asking an AI assistant. It also runs on Linux. No account, no ads, and the code is open.</p></div>
+      <div class="card"><h3>Keep the Sonos app for</h3><p>Setting up new speakers, Wi-Fi set-up, Trueplay tuning, surround and sub set-up, and voice assistants. Roomtone doesn't do these, and it never replaces the app you set the speakers up with.</p></div>
+    </div>
+    <p class="fine center">Roomtone is an independent project and isn't made or endorsed by Sonos.</p>
+  </div>
+</section>
+
+<section id="assistants" class="alt">
   <div class="wrap narrow">
     <div class="center">
       <h2>For scripts and AI assistants too</h2>
@@ -122,7 +162,7 @@ roomtone backup favorites.json</code></pre>
   </div>
 </section>
 
-<section id="privacy" class="alt">
+<section id="privacy">
   <div class="wrap narrow center">
     <h2>Private by design</h2>
     <p class="lead">There are no ads, no accounts of its own, no telemetry and no call-homes. Roomtone talks to your speakers on your own network, and you can run it completely offline.</p>
@@ -135,7 +175,7 @@ roomtone backup favorites.json</code></pre>
   </div>
 </section>
 
-<section>
+<section class="alt">
   <div class="wrap narrow center">
     <h2>New, and honest about it</h2>
     <p class="lead">Roomtone is young. It has been tried on real S1 Connect:Amps and S2 speakers, and the rest is tested on a built-in demo system. If you have a speaker it hasn't met yet, a report is the most useful thing you can send.</p>
@@ -146,7 +186,7 @@ roomtone backup favorites.json</code></pre>
   </div>
 </section>
 
-<section id="faq" class="alt">
+<section id="faq">
   <div class="wrap narrow">
     <h2 class="center">Questions</h2>
     <details><summary>Does it replace the Sonos app?</summary><p>For everyday listening, yes. Setting up new speakers, Wi-Fi set-up, Trueplay tuning, surround and sub set-up, and voice assistants stay in the speaker maker's own app.</p></details>
