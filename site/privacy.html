@@ -12,7 +12,9 @@
 <meta property="og:title" content="Privacy: Roomtone">
 <meta property="og:description" content="Free, open-source desktop app for macOS, Windows and Linux. One app for all your Sonos speakers, old and new.">
 <meta property="og:type" content="website">
-<!-- Set og:image and og:url to full addresses (https://<domain>/img/social.jpg) once the domain is chosen. -->
+<link rel="canonical" href="https://roomtone.me/privacy.html">
+<meta property="og:url" content="https://roomtone.me/privacy.html">
+<meta property="og:image" content="https://roomtone.me/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
@@ -51,14 +53,22 @@
     </ul>
     <p>The full list of network connections is in the project's <a href="https://github.com/ChrispyGee/Roomtone/blob/main/SPEC.md">specification</a> (section 9), and the code is open for anyone to read.</p>
 
+    <h2>The phone and watch apps</h2>
+    <p>Roomtone for iPhone, iPad, Android and the watches is being built and isn't released yet. It follows the same rules as the desktop app:</p>
+    <ul>
+      <li><strong>No telemetry, no ads, no accounts of its own.</strong> Nothing is sent anywhere except your speakers, the music services you sign in to and, only if you switch <em>Lyrics</em> on, lrclib.net (with the song's title, artist, album and length).</li>
+      <li><strong>Your data stays on your device.</strong> Rooms, scenes, settings and sign-ins are stored on the phone or watch. A backup is a file you choose to save and where you keep it.</li>
+      <li><strong>Local network access.</strong> The apps ask to find devices on your home network, because that is how they talk to your speakers. Nothing leaves your network for that.</li>
+    </ul>
     <h2>This website</h2>
     <ul>
       <li>No cookies, no analytics, no advertising, no third-party fonts or scripts.</li>
       <li>The download page asks GitHub which version is newest, so it can show the right file. GitHub can see your address when that happens, as it does when you visit any GitHub page. If that fails, the buttons simply go to the releases page.</li>
       <li>Links to GitHub take you to GitHub, which has its own privacy policy.</li>
+      <li>The site is served by Cloudflare. Like any web host it may keep ordinary server logs (your address, the page and the time) for a short while to run the service and block abuse. Roomtone doesn't see or use them, and Cloudflare's analytics are switched off.</li>
     </ul>
     <h2>Questions</h2>
-    <p>Open an <a href="https://github.com/ChrispyGee/Roomtone/issues/new/choose">issue</a> and ask.</p>
+    <p>Email <a href="mailto:support@roomtone.me">support@roomtone.me</a>, or open an <a href="https://github.com/ChrispyGee/Roomtone/issues/new/choose">issue</a> and ask.</p>
   </div>
 </section>
 </main>
@@ -74,6 +84,7 @@
       </ul>
       <ul aria-label="Help">
         <li><a href="https://github.com/ChrispyGee/Roomtone/issues/new/choose">Report a problem</a></li>
+        <li><a href="support.html">Support</a></li>
         <li><a href="https://github.com/ChrispyGee/Roomtone/blob/main/CONTRIBUTING.md">Contribute</a></li>
         <li><a href="privacy.html">Privacy</a></li>
       </ul>
