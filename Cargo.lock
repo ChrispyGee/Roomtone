@@ -3001,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "roomtone"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "eframe",
  "if-addrs",
@@ -3026,7 +3026,7 @@ dependencies = [
 
 [[package]]
 name = "roomtone-core"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "if-addrs",
  "image",
