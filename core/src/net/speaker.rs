@@ -515,6 +515,8 @@ pub fn sleep_timer(ip: &str, minutes: Option<u32>) -> R<()> {
 pub struct Bonded {
     pub sub: bool,
     pub surrounds: bool,
+    /// One of a stereo pair (the room has a left and a right speaker, so it has a balance).
+    pub pair: bool,
 }
 
 /// What the room `uuid` has bonded to it, read from its entry in a `GetZoneGroupState` reply. A
@@ -525,7 +527,8 @@ pub fn parse_bonded(state: &str, uuid: &str) -> Bonded {
     let Some(member) = doc.descendants().find(|n| n.tag_name().name() == "ZoneGroupMember" && n.attribute("UUID") == Some(uuid)) else { return Bonded::default() };
     let map = member.attribute("HTSatChanMapSet").unwrap_or_default();
     let channels: Vec<&str> = map.split(';').filter_map(|part| part.split_once(':').map(|(_, c)| c)).flat_map(|c| c.split(',')).collect();
-    Bonded { sub: channels.contains(&"SW"), surrounds: channels.contains(&"LR") && channels.contains(&"RR") }
+    let pair = member.attribute("ChannelMapSet").is_some_and(|m| m.contains(":LF,LF") && m.contains(":RF,RF"));
+    Bonded { sub: channels.contains(&"SW"), surrounds: channels.contains(&"LR") && channels.contains(&"RR"), pair }
 }
 
 fn bonded(ip: &str, uuid: &str) -> Bonded {
@@ -611,6 +614,7 @@ pub fn room_settings(ip: &str, uuid: &str, model: &str) -> R<RoomSettings> {
         night: eq("NightMode"),
         speech: eq("DialogLevel"),
         status_light: led,
+        balance: if bonded.pair { read_balance(ip) } else { None },
         sub_enabled: if sub { flag("SubEnabled") } else { None },
         sub_level: if sub { eq_number(ip, "SubGain") } else { None },
         sub_inverted: if sub { flag("SubPolarity") } else { None },
@@ -621,6 +625,44 @@ pub fn room_settings(ip: &str, uuid: &str, model: &str) -> R<RoomSettings> {
         delay: if soundbar { eq_number(ip, "AudioDelay") } else { None },
         trueplay: room_calibration(ip),
     })
+}
+
+/// The balance of a stereo pair from its left and right channel volumes (each 0 to 100):
+/// -100 is all left, 100 is all right, 0 is centred. The louder side stays at 100.
+pub fn balance_from_channels(left: i32, right: i32) -> i32 {
+    let (l, r) = (left.clamp(0, 100), right.clamp(0, 100));
+    if l == r {
+        0
+    } else if r > l {
+        100 * (r - l) / r
+    } else {
+        -(100 * (l - r) / l)
+    }
+}
+
+/// The left and right channel volumes that give a balance (the louder side stays at 100).
+pub fn channels_for_balance(balance: i32) -> (i32, i32) {
+    let b = balance.clamp(-100, 100);
+    if b >= 0 {
+        (100 - b, 100)
+    } else {
+        (100, 100 + b)
+    }
+}
+
+fn channel_volume(ip: &str, channel: &str) -> Option<i32> {
+    call(ip, RENDERING, "GetVolume", &[("InstanceID", "0"), ("Channel", channel)]).ok().and_then(|m| m.get("CurrentVolume").and_then(|x| x.parse().ok()))
+}
+
+fn read_balance(ip: &str) -> Option<i32> {
+    Some(balance_from_channels(channel_volume(ip, "LF")?, channel_volume(ip, "RF")?))
+}
+
+/// Set a stereo pair's balance (asked of the left speaker, which is the room).
+pub fn set_balance(ip: &str, balance: i32) -> R<()> {
+    let (l, r) = channels_for_balance(balance);
+    call(ip, RENDERING, "SetVolume", &[("InstanceID", "0"), ("Channel", "LF"), ("DesiredVolume", &l.to_string())])?;
+    call(ip, RENDERING, "SetVolume", &[("InstanceID", "0"), ("Channel", "RF"), ("DesiredVolume", &r.to_string())]).map(|_| ())
 }
 
 pub fn set_bass(ip: &str, v: i32) -> R<()> {
@@ -896,6 +938,33 @@ mod unit {
     }
 
     #[test]
+    fn balance_is_worked_out_from_the_two_channel_volumes_and_back() {
+        use super::{balance_from_channels as from, channels_for_balance as to};
+        assert_eq!(from(100, 100), 0);
+        assert_eq!(from(50, 100), 50, "left quieter: leans right");
+        assert_eq!(from(100, 25), -75);
+        assert_eq!(from(0, 0), 0);
+        assert_eq!(to(0), (100, 100));
+        assert_eq!(to(50), (50, 100));
+        assert_eq!(to(-75), (100, 25));
+        assert_eq!(to(900), (0, 100), "kept in range");
+        for b in -100..=100 {
+            let (l, r) = to(b);
+            assert_eq!(from(l, r), b, "{b}");
+        }
+    }
+
+    #[test]
+    fn a_stereo_pair_is_spotted_from_its_channel_map() {
+        let state = r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_L" ID="x:1">
+<ZoneGroupMember UUID="RINCON_L" ZoneName="Study" ChannelMapSet="RINCON_L:LF,LF;RINCON_R:RF,RF"/>
+<ZoneGroupMember UUID="RINCON_R" ZoneName="Study" Invisible="1" ChannelMapSet="RINCON_L:LF,LF;RINCON_R:RF,RF"/>
+</ZoneGroup></ZoneGroups></ZoneGroupState>"#;
+        assert!(super::parse_bonded(state, "RINCON_L").pair);
+        assert!(!super::parse_bonded("<ZoneGroupState><ZoneGroups><ZoneGroup><ZoneGroupMember UUID=\"A\"/></ZoneGroup></ZoneGroups></ZoneGroupState>", "A").pair);
+    }
+
+    #[test]
     fn a_room_lists_its_bonded_sub_and_surrounds() {
         let state = r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_BAR" ID="RINCON_BAR:1">
 <ZoneGroupMember UUID="RINCON_BAR" ZoneName="Living Room" HTSatChanMapSet="RINCON_BAR:LF,RF;RINCON_SUB:SW;RINCON_L:LR;RINCON_R:RR"/>
@@ -908,10 +977,10 @@ mod unit {
 <ZoneGroupMember UUID="RINCON_REAR" ZoneName="Den" HTSatChanMapSet="RINCON_REAR:LF,RF;RINCON_L2:LR"/>
 </ZoneGroup></ZoneGroups></ZoneGroupState>"#;
         use super::{parse_bonded, Bonded};
-        assert_eq!(parse_bonded(state, "RINCON_BAR"), Bonded { sub: true, surrounds: true });
-        assert_eq!(parse_bonded(state, "RINCON_BEAM"), Bonded { sub: true, surrounds: false });
+        assert_eq!(parse_bonded(state, "RINCON_BAR"), Bonded { sub: true, surrounds: true, pair: false });
+        assert_eq!(parse_bonded(state, "RINCON_BEAM"), Bonded { sub: true, surrounds: false, pair: false });
         assert_eq!(parse_bonded(state, "RINCON_ONE"), Bonded::default(), "a speaker with nothing bonded");
-        assert_eq!(parse_bonded(state, "RINCON_REAR"), Bonded { sub: false, surrounds: false }, "one rear speaker is not a pair");
+        assert_eq!(parse_bonded(state, "RINCON_REAR"), Bonded { sub: false, surrounds: false, pair: false }, "one rear speaker is not a pair");
         assert_eq!(parse_bonded(state, "RINCON_NOBODY"), Bonded::default());
         assert_eq!(parse_bonded("not xml", "RINCON_BAR"), Bonded::default());
     }

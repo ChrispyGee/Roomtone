@@ -251,11 +251,11 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"room": room, "input": {"type": "string", "enum": ["line_in", "tv"]}, "from_room": {"type": "string", "description": "The speaker with the input; defaults to the room itself."}}, "required": ["input"]}),
             true,
         ),
-        ("get_sound", "A room's sound settings: bass, treble, loudness, night sound, speech enhancement and status light.", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), false),
+        ("get_sound", "A room's sound settings: bass, treble, loudness, night sound, speech enhancement and status light. A stereo pair also has a balance (-100 all left to 100 all right).", json!({"type": "object", "properties": {"room": room}, "required": ["room"]}), false),
         (
             "set_sound",
-            "Change a room's sound settings. Bass and treble go from -10 to 10. A room with a sub, surround speakers, a soundbar or a measured room tuning also has sub_enabled, sub_level, sub_inverted, surround_enabled, surround_tv_level, surround_music_level, height_level, audio_delay (lip-sync) and trueplay (switch the measured tuning on or off); get_sound says which this room has. These home-theatre settings are new and untried on real hardware.",
-            json!({"type": "object", "properties": {"room": room, "bass": {"type": "integer", "minimum": -10, "maximum": 10}, "treble": {"type": "integer", "minimum": -10, "maximum": 10}, "loudness": {"type": "boolean"}, "night_sound": {"type": "boolean"}, "speech_enhancement": {"type": "boolean"}, "status_light": {"type": "boolean"}, "sub_enabled": {"type": "boolean"}, "sub_level": {"type": "integer", "minimum": -15, "maximum": 15}, "sub_inverted": {"type": "boolean"}, "surround_enabled": {"type": "boolean"}, "surround_tv_level": {"type": "integer", "minimum": -15, "maximum": 15}, "surround_music_level": {"type": "integer", "minimum": -15, "maximum": 15}, "height_level": {"type": "integer", "minimum": -10, "maximum": 10}, "audio_delay": {"type": "integer", "minimum": 0, "maximum": 5}, "trueplay": {"type": "boolean"}}, "required": ["room"]}),
+            "Change a room's sound settings. Bass and treble go from -10 to 10. A room with a sub, surround speakers, a soundbar or a measured room tuning also has sub_enabled, sub_level, sub_inverted, surround_enabled, surround_tv_level, surround_music_level, height_level, audio_delay (lip-sync) and trueplay (switch the measured tuning on or off); get_sound says which this room has. These home-theatre settings are new and untried on real hardware. A stereo pair also has balance, from -100 (all left) to 100 (all right); balance is new and untried on real hardware.",
+            json!({"type": "object", "properties": {"room": room, "bass": {"type": "integer", "minimum": -10, "maximum": 10}, "treble": {"type": "integer", "minimum": -10, "maximum": 10}, "balance": {"type": "integer", "minimum": -100, "maximum": 100}, "loudness": {"type": "boolean"}, "night_sound": {"type": "boolean"}, "speech_enhancement": {"type": "boolean"}, "status_light": {"type": "boolean"}, "sub_enabled": {"type": "boolean"}, "sub_level": {"type": "integer", "minimum": -15, "maximum": 15}, "sub_inverted": {"type": "boolean"}, "surround_enabled": {"type": "boolean"}, "surround_tv_level": {"type": "integer", "minimum": -15, "maximum": 15}, "surround_music_level": {"type": "integer", "minimum": -15, "maximum": 15}, "height_level": {"type": "integer", "minimum": -10, "maximum": 10}, "audio_delay": {"type": "integer", "minimum": 0, "maximum": 5}, "trueplay": {"type": "boolean"}}, "required": ["room"]}),
             true,
         ),
         (
@@ -1159,7 +1159,7 @@ impl Mcp {
                 self.wait(Cmd::LoadRoomSettings(uuid.clone()))?;
                 let s = self.b.lock();
                 let st = s.find_room(&uuid).and_then(|(_, r)| r.settings.clone()).ok_or("That speaker didn't say")?;
-                Ok(serde_json::to_string_pretty(&json!({"room": self_name(&s, &uuid), "bass": st.bass, "treble": st.treble, "loudness": st.loudness, "night_sound": st.night, "speech_enhancement": st.speech, "status_light": st.status_light, "home_theatre": home_theatre_json(&st)})).unwrap_or_default())
+                Ok(serde_json::to_string_pretty(&json!({"room": self_name(&s, &uuid), "bass": st.bass, "treble": st.treble, "loudness": st.loudness, "night_sound": st.night, "speech_enhancement": st.speech, "status_light": st.status_light, "balance": st.balance, "home_theatre": home_theatre_json(&st)})).unwrap_or_default())
             }
             "set_sound" => {
                 let (uuid, _) = self.room(a)?;
@@ -1171,6 +1171,15 @@ impl Mcp {
                 if let Some(v) = int_arg("treble") {
                     self.wait(Cmd::SetTreble(uuid.clone(), v.clamp(-10, 10) as i32))?;
                     changed.push(format!("treble {v}"));
+                }
+                if let Some(v) = int_arg("balance") {
+                    self.wait(Cmd::LoadRoomSettings(uuid.clone()))?;
+                    let has = self.b.lock().find_room(&uuid).and_then(|(_, r)| r.settings.as_ref().map(|st| st.balance.is_some())).unwrap_or(false);
+                    if !has {
+                        return Err(format!("{} isn't a stereo pair, so it has no balance.", self.room_name(&uuid)));
+                    }
+                    self.wait(Cmd::SetBalance(uuid.clone(), v.clamp(-100, 100) as i32))?;
+                    changed.push(format!("balance {v}"));
                 }
                 for (key, label) in [("loudness", "loudness"), ("night_sound", "night sound"), ("speech_enhancement", "speech enhancement"), ("status_light", "status light")] {
                     if let Some(on) = bool_arg(key) {

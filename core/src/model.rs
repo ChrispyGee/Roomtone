@@ -26,6 +26,8 @@ pub struct RoomSettings {
     pub night: Option<bool>,
     pub speech: Option<bool>,
     pub status_light: bool,
+    /// Left/right balance of a stereo pair, -100 (all left) to 100 (all right). `None` for a single speaker.
+    pub balance: Option<i32>,
     // Home-theatre settings. Each is `None` unless the room has what it needs: a sub or surrounds
     // bonded to it, a soundbar model, a measured room tuning (see `SoundKind`).
     pub sub_enabled: Option<bool>,

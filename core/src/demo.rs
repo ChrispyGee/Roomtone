@@ -327,6 +327,7 @@ fn room(uuid: &str, name: &str, model: &str, version: &str, volume: u8, tv: bool
             night: tv.then_some(false),
             speech: tv.then_some(false),
             status_light: true,
+            balance: None,
             // The demo's soundbar has a sub, surrounds, a lip-sync delay and a measured room tuning, so every control can be pictured.
             sub_enabled: (tv && model == "Soundbar").then_some(true),
             sub_level: (tv && model == "Soundbar").then_some(2),
@@ -755,10 +756,12 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
             let name = s.find_room(left).map(|(_, r)| r.name.clone()).unwrap_or_default();
             let map = crate::layout::pair_map(left, right);
             s.layout.get_or_insert_with(Default::default).pairs.push(crate::layout::Pair { left: left.clone(), right: right.clone(), name, map });
+            edit_balance(s, left, Some(0));
         }
         Cmd::SplitPair(left) => {
             let pair = s.layout.as_mut().and_then(|l| l.pairs.iter().position(|p| &p.left == left).map(|i| l.pairs.remove(i)));
             if let Some(p) = pair {
+                edit_balance(s, &p.left, None);
                 unpark(s, &p.right);
             }
         }
@@ -788,8 +791,15 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
                 unpark(s, r);
             }
         }
-        Cmd::SetBass(..) | Cmd::SetTreble(..) | Cmd::SetLoudness(..) | Cmd::SetNight(..) | Cmd::SetSpeech(..) | Cmd::SetStatusLight(..) | Cmd::SetSound(..) | Cmd::Identify(..) => {
-        }
+        Cmd::SetBass(..)
+        | Cmd::SetTreble(..)
+        | Cmd::SetLoudness(..)
+        | Cmd::SetNight(..)
+        | Cmd::SetSpeech(..)
+        | Cmd::SetStatusLight(..)
+        | Cmd::SetBalance(..)
+        | Cmd::SetSound(..)
+        | Cmd::Identify(..) => {}
         Cmd::Rename(r, name) => {
             if let Some(r) = s.room_mut(r) {
                 r.name = name.clone();
@@ -840,6 +850,13 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
 }
 
 /// Demo system: a room that has been bonded into another disappears from the list.
+/// A made pair gets a centred balance; a split one has none.
+fn edit_balance(s: &mut AppState, uuid: &str, v: Option<i32>) {
+    if let Some(r) = s.room_mut(uuid) {
+        r.settings.get_or_insert_with(Default::default).balance = v;
+    }
+}
+
 fn park(s: &mut AppState, uuid: &str) {
     let Some(h) = s.households.get_mut(s.active) else { return };
     if let Some(i) = h.rooms.iter().position(|r| r.uuid == uuid) {
