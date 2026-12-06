@@ -46,15 +46,17 @@
     <div class="platforms">
       <div class="platform" data-platform="mac">
         <h3>macOS</h3>
-        <p>Apple silicon Macs (M1 and later). Open the .dmg and drag Roomtone to Applications.</p>
+        <p>Apple silicon Macs (M1 and later). Open the .dmg and drag Roomtone to Applications. It's signed and notarised by Apple, so it opens normally.</p>
         <a class="btn primary" data-dl="mac" href="https://github.com/ChrispyGee/Roomtone/releases/latest">Download for Mac</a>
         <p class="alt-links">Or with Homebrew:</p>
         <pre><code>brew install --cask ChrispyGee/roomtone/roomtone</code></pre>
       </div>
       <div class="platform" data-platform="win">
         <h3>Windows</h3>
-        <p>Windows 10 and 11 (64-bit). Run the setup program; it installs for your user only.</p>
-        <a class="btn primary" data-dl="win" href="https://github.com/ChrispyGee/Roomtone/releases/latest">Download for Windows</a>
+        <p>Windows 10 and 11 (64-bit). The Microsoft Store version is signed by Microsoft and updates itself. The setup program below installs for your user only.</p>
+        <a class="btn primary" href="https://apps.microsoft.com/detail/9MXNHZ6K9NJQ">Get it from the Microsoft Store</a>
+        <a class="btn" data-dl="win" href="https://github.com/ChrispyGee/Roomtone/releases/latest">Download the installer</a>
+        <p class="alt-links">The installer isn't signed, so Windows asks you to confirm the first time (see below).</p>
       </div>
       <div class="platform" data-platform="linux">
         <h3>Linux</h3>
@@ -68,8 +70,10 @@
 
     <div class="narrow wrap" style="padding:0;margin-top:56px" id="first-run">
       <h2>The first time you open it</h2>
-      <div class="note"><p><strong>Roomtone isn't signed by Apple or Microsoft yet,</strong> so your computer asks you to confirm the first time. That's expected, and you only do it once.</p></div>
+      <div class="note"><p><strong>The Mac app and the Microsoft Store version are signed, so they open normally.</strong> The Windows installer from GitHub and the Linux packages aren't signed. Windows asks you to confirm the first time you run the installer. That's expected, and you only do it once.</p></div>
       <h3 style="margin-top:28px">On a Mac</h3>
+      <p style="color:var(--dim)">Open Roomtone from Applications. Nothing more to do. If you have a download older than 0.9.6, those weren't signed, so use the steps below.</p>
+      <details><summary>Steps for Mac downloads older than 0.9.6</summary>
       <ol class="steps">
         <li>Open Roomtone from Applications. macOS says it can't check the app. Click <em>Done</em>.</li>
         <li>Open <strong>System Settings › Privacy &amp; Security</strong> and scroll to <strong>Security</strong>.</li>
@@ -77,8 +81,9 @@
       </ol>
       <p style="color:var(--dim)">Comfortable with Terminal? This one line removes the "downloaded from the internet" mark from Roomtone only:</p>
       <pre><code>xattr -dr com.apple.quarantine /Applications/Roomtone.app</code></pre>
+      </details>
       <h3 style="margin-top:28px">On Windows</h3>
-      <p style="color:var(--dim)">When SmartScreen says "Windows protected your PC", click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+      <p style="color:var(--dim)">The Microsoft Store version needs no steps. For the installer from GitHub, when SmartScreen says "Windows protected your PC", click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
       <h3 style="margin-top:28px">Allow it to find your speakers</h3>
       <p style="color:var(--dim)">Say <strong>Allow</strong> when asked to find devices on your local network. Without that, Roomtone can't see your speakers. On a Mac you can change it later in <strong>System Settings › Privacy &amp; Security › Local Network</strong>.</p>
       <p style="color:var(--dim)">No speakers nearby? Roomtone shows a demo system with made-up rooms so you can try everything.</p>
