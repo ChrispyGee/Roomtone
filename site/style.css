@@ -176,5 +176,7 @@ footer.site .legal { margin-top: 28px; font-size: 0.85rem; max-width: 760px; }
   .two.flip > :first-child { order: 0; }
   nav.main { margin-left: 0; width: 100%; gap: 2px 16px; padding-bottom: 8px; }
   header.site .wrap { padding-top: 8px; }
+  /* Commands wrap on a phone instead of scrolling sideways (copying still gives one line). */
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
