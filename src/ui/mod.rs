@@ -520,12 +520,17 @@ impl App {
             }
         }
         // Test hook: picture a system remembered from another network (no room answers).
+        // ROOMTONE_TEST_SILENT=ONE instead makes just one room in the S2 system stop answering (its others do).
         if self.frame >= 20 && std::env::var_os("ROOMTONE_TEST_SILENT").is_some() {
+            let one = std::env::var("ROOMTONE_TEST_SILENT").is_ok_and(|v| v == "ONE");
             let mut st = self.backend.lock();
             st.phase = crate::model::Phase::Live;
             for h in st.households.iter_mut() {
-                for r in &mut h.rooms {
-                    r.online = Some(h.system != System::S1);
+                for (i, r) in h.rooms.iter_mut().enumerate() {
+                    r.online = Some(if one { !(h.system == System::S2 && i == 1) } else { h.system != System::S1 });
+                    if one {
+                        r.problem.clear(); // the demo room has no address, so its real error text would show
+                    }
                 }
             }
         }

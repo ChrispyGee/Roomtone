@@ -4,7 +4,7 @@ A small static site: plain HTML, one stylesheet and one script. No build step, n
 
 | File | What |
 | --- | --- |
-| `index.html` | Home: what it is, why, features, screenshots, assistants and scripts, privacy, questions |
+| `index.html` | Home: what it is, why, features, screenshots (including the speaker-health and can't-find-speakers windows), how it compares with the Sonos app, assistants and scripts, privacy, questions |
 | `download.html` | Downloads for each computer, first-run steps, how to check a download |
 | `privacy.html` | What the app, the phone apps and this website do and don't send |
 | `support.html` | How to get help: the support email, GitHub issues, what to include |
@@ -28,7 +28,7 @@ The address is **`https://roomtone.me`**, hosted on **Cloudflare Pages** (the do
 2. *Custom domains* on that project: add `roomtone.me`, and `www.roomtone.me`. Cloudflare adds the DNS records and the HTTPS certificates.
 3. Send `www` to the bare name: *Rules › Redirect Rules*, if hostname equals `www.roomtone.me`, redirect (301) to `https://roomtone.me` keeping the path. (`_redirects` can't match on the host name.)
 4. Leave *Web Analytics* off for the project. The privacy page says there is no analytics.
-5. *Email › Email Routing*: make `support@roomtone.me` forward to your own address (the Support page and the privacy page name it). Replying *from* that address needs a "send as" setup in your mail program.
+5. *Email › Email Routing*: make `support@roomtone.me` forward to your own address (the Support page and the privacy page name it). Replying *from* that address is set up in Gmail's *Send mail as*, sent through Resend's SMTP server (`smtp.resend.com`), with the domain's DKIM, SPF and DMARC records in Cloudflare; the details are not in this repository. Leave those DNS records alone.
 
 `_headers` sets the security headers (a strict content policy that allows only this site and `api.github.com`, which `site.js` asks for the latest release). If you add a script, font or image from another place, add it there too or the browser will block it. The pages carry full `roomtone.me` addresses for `og:url`, `og:image` and the canonical link, so shared links show the picture. Cloudflare Pages serves clean addresses and redirects `/download.html` to `/download`, so the canonical and `og:url` tags name the clean form (`/download`, `/privacy`, `/support`, and `/` for home).
 
