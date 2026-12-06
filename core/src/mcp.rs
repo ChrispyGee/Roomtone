@@ -91,7 +91,7 @@ impl Allowance {
             | "keep_in_step"
             | "restore_backup" => Allowance::Saved,
             "create_alarm" | "delete_alarm" | "set_alarm_enabled" => Allowance::Alarms,
-            "rename_room" | "set_sound" | "identify_speaker" | "set_volume_limits" => Allowance::Names,
+            "rename_room" | "set_sound" | "identify_speaker" | "set_volume_limits" | "make_stereo_pair" | "split_stereo_pair" => Allowance::Names,
             "install_update" => Allowance::Updates,
             "save_backup" | "export_playlist" => Allowance::Files,
             _ => Allowance::Playback,
@@ -115,7 +115,9 @@ impl Allowance {
             Allowance::Playback => "Roomtone only lets assistants look, not change things. Allow control in Settings › Assistant link.",
             Allowance::Saved => "Assistants aren't allowed to change favorites, stations, podcasts or saved groups. The person can allow it in Settings › Assistant link.",
             Allowance::Alarms => "Assistants aren't allowed to change alarms. The person can allow it in Settings › Assistant link.",
-            Allowance::Names => "Assistants aren't allowed to rename rooms or change sound settings. The person can allow it in Settings › Assistant link.",
+            Allowance::Names => {
+                "Assistants aren't allowed to rename rooms, change sound settings or make or split stereo pairs. The person can allow it in Settings › Assistant link."
+            }
             Allowance::Updates => "Assistants aren't allowed to install speaker updates. The person can allow it in Settings › Assistant link (and can always do it in the app).",
             Allowance::Files => "Assistants aren't allowed to save files. The person can choose a folder and allow it in Settings › Assistant link.",
         }
@@ -266,9 +268,21 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "get_speaker_layout",
-            "How the speakers are set up: stereo pairs (which room is left and right) and soundbars with a sub or rear speakers bonded to them. Looking only: changing a layout needs a person to confirm it in the Roomtone window.",
+            "How the speakers are set up: stereo pairs (which room is left and right) and soundbars with a sub or rear speakers bonded to them. Looking only. Stereo pairs can be made and split with make_stereo_pair and split_stereo_pair; the other layout changes need a person to confirm them in the Roomtone window.",
             json!({"type": "object", "properties": {}}),
             false,
+        ),
+        (
+            "make_stereo_pair",
+            "Experimental: make two identical speakers (same model, each on its own, not already paired or bonded) a stereo pair: one room that plays left and right. The right speaker stops being a room of its own, music on it stops, and the pair takes the left speaker's room name. Only call this when the person has clearly asked for it, and pass confirm: true. Untried on real speakers.",
+            json!({"type": "object", "properties": {"left": {"type": "string", "description": "The room that becomes the left speaker (and keeps its name)"}, "right": {"type": "string", "description": "The room that becomes the right speaker"}, "confirm": {"type": "boolean"}}, "required": ["left", "right", "confirm"]}),
+            true,
+        ),
+        (
+            "split_stereo_pair",
+            "Experimental: split a stereo pair back into two rooms (the right speaker comes back as its own room). Music on the pair stops. Only call this when the person has clearly asked for it, and pass confirm: true. Untried on real speakers.",
+            json!({"type": "object", "properties": {"room": {"type": "string", "description": "The pair's room name"}, "confirm": {"type": "boolean"}}, "required": ["room", "confirm"]}),
+            true,
         ),
         ("check_for_updates", "Whether newer speaker software is available for each system (S1 systems are only offered S1 updates).", json!({"type": "object", "properties": {}}), false),
         (
@@ -1228,6 +1242,63 @@ impl Mcp {
                     .collect();
                 Ok(serde_json::to_string_pretty(&json!({"stereo_pairs": pairs, "soundbar_sets": sets})).unwrap_or_default())
             }
+            "make_stereo_pair" => {
+                if bool_arg("confirm") != Some(true) {
+                    return Err("Making a stereo pair stops the music on both speakers and turns the right one into part of the left one's room. Ask the person first, then call again with confirm: true.".into());
+                }
+                let name_of = |key: &str| str_arg(key).filter(|v| !v.trim().is_empty()).ok_or_else(|| format!("Say which room is the {key} speaker."));
+                let (left_q, right_q) = (name_of("left")?, name_of("right")?);
+                let (left, right) = {
+                    let st = self.b.lock();
+                    (find_room(&st, &left_q)?, find_room(&st, &right_q)?)
+                };
+                if left == right {
+                    return Err("A stereo pair needs two different speakers.".into());
+                }
+                self.wait(Cmd::LoadLayout)?;
+                let (lm, rm, bonded, same_system) = {
+                    let st = self.b.lock();
+                    let model = |u: &str| st.find_room(u).map(|(_, r)| r.model.clone()).unwrap_or_default();
+                    let sys = |u: &str| st.find_room(u).map(|(h, _)| h.id.clone());
+                    (model(&left), model(&right), st.layout.as_ref().map(|l| l.bonded_uuids()).unwrap_or_default(), sys(&left) == sys(&right))
+                };
+                if !same_system {
+                    return Err("Those two speakers are on different systems (S1 and S2), so they can't be a pair.".into());
+                }
+                if bonded.contains(&left) || bonded.contains(&right) {
+                    return Err("One of those speakers is already part of a pair or a home-theatre set. Split it first.".into());
+                }
+                if !crate::layout::pairable(&lm, &rm) {
+                    return Err(format!("A stereo pair needs two speakers of the same model; {} is a {lm} and {} is a {rm}.", self.room_name(&left), self.room_name(&right)));
+                }
+                let (ln, rn) = (self.room_name(&left), self.room_name(&right));
+                self.wait(Cmd::CreatePair(left, right))?;
+                Ok(format!("{ln} and {rn} are now a stereo pair called {ln}: {ln} plays the left channel and {rn} the right."))
+            }
+            "split_stereo_pair" => {
+                if bool_arg("confirm") != Some(true) {
+                    return Err("Splitting a stereo pair stops its music and makes two rooms again. Ask the person first, then call again with confirm: true.".into());
+                }
+                let q = str_arg("room").filter(|v| !v.trim().is_empty()).ok_or("Say which pair to split.")?.to_lowercase();
+                self.wait(Cmd::LoadLayout)?;
+                let layout = self.b.lock().layout.clone().unwrap_or_default();
+                let pair = layout
+                    .pairs
+                    .iter()
+                    .find(|p| p.left == q || p.name.to_lowercase() == q)
+                    .or_else(|| layout.pairs.iter().find(|p| p.name.to_lowercase().contains(&q)))
+                    .ok_or_else(|| {
+                        let names: Vec<&str> = layout.pairs.iter().map(|p| p.name.as_str()).collect();
+                        if names.is_empty() {
+                            "There are no stereo pairs to split.".to_string()
+                        } else {
+                            format!("No stereo pair matches that. Pairs: {}.", names.join(", "))
+                        }
+                    })?;
+                let name = pair.name.clone();
+                self.wait(Cmd::SplitPair(pair.left.clone()))?;
+                Ok(format!("{name} is two rooms again."))
+            }
             "identify_speaker" => {
                 let (uuid, _) = self.room(a)?;
                 self.wait(Cmd::Identify(uuid.clone()))?;
@@ -1774,8 +1845,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 77);
-        assert_eq!(all, 74, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 79);
+        assert_eq!(all, 76, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1960,6 +2031,37 @@ mod unit {
         assert!(err && text.contains("doesn't have sub_level") && text.contains("sub bonded"), "{text}");
         assert!(ok(&m, "identify_speaker", json!({"room": "Kitchen"})).contains("Blinked"));
         assert!(ok(&m, "get_speaker_layout", json!({})).contains("stereo_pairs"));
+    }
+
+    #[test]
+    fn a_stereo_pair_can_be_made_and_split_by_name_after_confirming() {
+        let m = link();
+        let args = json!({"left": "Kitchen", "right": "Study"});
+        let (text, err) = tool(&m, "make_stereo_pair", args.clone());
+        assert!(err && text.contains("confirm: true"), "{text}");
+        let (text, err) = tool(&m, "make_stereo_pair", json!({"left": "Kitchen", "right": "Bedroom", "confirm": true}));
+        assert!(err && text.contains("same model"), "{text}");
+        let (text, err) = tool(&m, "make_stereo_pair", json!({"left": "Kitchen", "right": "Kitchen", "confirm": true}));
+        assert!(err && text.contains("two different"), "{text}");
+        let (text, err) = tool(&m, "make_stereo_pair", json!({"left": "Kitchen", "right": "Den", "confirm": true}));
+        assert!(err, "S2 and S1 rooms can't be paired: {text}");
+
+        let said = ok(&m, "make_stereo_pair", json!({"left": "Kitchen", "right": "Study", "confirm": true}));
+        assert!(said.contains("Kitchen") && said.contains("Study"), "{said}");
+        assert!(ok(&m, "get_speaker_layout", json!({})).contains("Kitchen"));
+        let sound: Value = serde_json::from_str(&ok(&m, "get_sound", json!({"room": "Kitchen"}))).unwrap();
+        assert_eq!(sound["balance"], 0, "a pair has a balance");
+        assert!(ok(&m, "set_sound", json!({"room": "Kitchen", "balance": 30})).contains("balance 30"));
+        let (text, err) = tool(&m, "make_stereo_pair", json!({"left": "Kitchen", "right": "Study", "confirm": true}));
+        assert!(err, "already a pair: {text}");
+
+        let (_, err) = tool(&m, "split_stereo_pair", json!({"room": "Kitchen"}));
+        assert!(err, "needs confirm");
+        assert!(ok(&m, "split_stereo_pair", json!({"room": "kitchen", "confirm": true})).contains("two rooms again"));
+        let sound: Value = serde_json::from_str(&ok(&m, "get_sound", json!({"room": "Kitchen"}))).unwrap();
+        assert!(sound["balance"].is_null());
+        let (text, err) = tool(&m, "split_stereo_pair", json!({"room": "Kitchen", "confirm": true}));
+        assert!(err && text.contains("no stereo pairs"), "{text}");
     }
 
     #[test]
