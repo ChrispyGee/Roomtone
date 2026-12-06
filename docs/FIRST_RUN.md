@@ -43,13 +43,11 @@ If macOS says the app **"is damaged and can't be opened"**, the download was pro
 
 ## Windows (10 and 11)
 
-The simplest route is the **[Microsoft Store](https://apps.microsoft.com/detail/9MXNHZ6K9NJQ)**: install it there and none of the steps below are needed. For the installer from GitHub:
+Get Roomtone from the **[Microsoft Store](https://apps.microsoft.com/detail/9MXNHZ6K9NJQ)**: it's signed by Microsoft, so there's no warning. If your computer has no Store, each release also has a plain `roomtone-…-windows-x64.zip` with just the program; it isn't signed, so if SmartScreen says **"Windows protected your PC"**, click **More info**, then **Run anyway**.
 
 Roomtone for Windows is built for 64-bit Intel and AMD computers. It should also run on Windows on ARM through Windows' own emulation, but that hasn't been tried.
 
-1. Run `roomtone-…-windows-x64-setup.exe`. It installs for your user only; no administrator rights are needed.
-2. If you see **"Windows protected your PC"** (SmartScreen), click **More info**, then **Run anyway**.
-3. The first time Roomtone starts, **Windows Defender Firewall** asks whether to let it use the network. Tick **Private networks** and click **Allow access**. Without that, Roomtone can't find your speakers or serve music from this computer.
+The first time Roomtone starts, **Windows Defender Firewall** asks whether to let it use the network. Tick **Private networks** and click **Allow access**. Without that, Roomtone can't find your speakers or serve music from this computer.
 
 ## Linux
 

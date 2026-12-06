@@ -55,15 +55,14 @@ There are no ads, no call-homes and you can run it completely offline.
 > [!TIP]
 > **Windows:** the easiest way is the **[Microsoft Store](https://apps.microsoft.com/detail/9MXNHZ6K9NJQ)**: one click, automatic updates, no warning. **Mac:** the download is signed and notarised by Apple, so it opens normally. Say **Allow** when it asks to find devices on your local network, or it can't see your speakers.
 >
-> The Windows installer on GitHub isn't signed, so SmartScreen warns the first time: **More info › Run anyway**. Step by step, and how to check your download: **[Opening Roomtone for the first time](docs/FIRST_RUN.md)**.
+> How to check your download, and the permission questions: **[Opening Roomtone for the first time](docs/FIRST_RUN.md)**.
 
 Download Roomtone 0.9.7 (or see [all releases](https://github.com/ChrispyGee/Roomtone/releases/latest) and what changed):
 
 | System | Download | How |
 | --- | --- | --- |
 | macOS (Apple silicon) | [`roomtone-v0.9.7-macos-arm64.dmg`](https://github.com/ChrispyGee/Roomtone/releases/download/v0.9.7/roomtone-v0.9.7-macos-arm64.dmg) | Open it and drag Roomtone to Applications. Apple silicon only. Signed and notarised by Apple. |
-| Windows 10/11 (Store) | [Roomtone in the Microsoft Store](https://apps.microsoft.com/detail/9MXNHZ6K9NJQ) | One click, updates itself, signed by Microsoft. The easiest way. |
-| Windows 10/11 | [`roomtone-v0.9.7-windows-x64-setup.exe`](https://github.com/ChrispyGee/Roomtone/releases/download/v0.9.7/roomtone-v0.9.7-windows-x64-setup.exe) | Run it. It installs for your user only. SmartScreen warns because this installer isn't signed: choose *More info*, then *Run anyway* ([details](docs/FIRST_RUN.md#windows-10-and-11)). |
+| Windows 10/11 | [Roomtone in the Microsoft Store](https://apps.microsoft.com/detail/9MXNHZ6K9NJQ) | One click, updates itself, signed by Microsoft. This is the Windows download; the GitHub releases no longer advertise a separate installer. |
 | Debian, Ubuntu and similar | [`roomtone-v0.9.7-linux-x64.deb`](https://github.com/ChrispyGee/Roomtone/releases/download/v0.9.7/roomtone-v0.9.7-linux-x64.deb) | `sudo apt install ./roomtone-v0.9.7-linux-x64.deb` |
 | Fedora, openSUSE, RHEL and similar | [`roomtone-v0.9.7-linux-x64.rpm`](https://github.com/ChrispyGee/Roomtone/releases/download/v0.9.7/roomtone-v0.9.7-linux-x64.rpm) | `sudo dnf install ./roomtone-v0.9.7-linux-x64.rpm` |
 | macOS (Homebrew) | `brew install --cask ChrispyGee/roomtone/roomtone` | Installs the same `.dmg` app from the project's tap. |
