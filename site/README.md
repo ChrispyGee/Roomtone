@@ -30,7 +30,7 @@ The address is **`https://roomtone.me`**, hosted on **Cloudflare Pages** (the do
 4. Leave *Web Analytics* off for the project. The privacy page says there is no analytics.
 5. *Email › Email Routing*: make `support@roomtone.me` forward to your own address (the Support page and the privacy page name it). Replying *from* that address needs a "send as" setup in your mail program.
 
-`_headers` sets the security headers (a strict content policy that allows only this site and `api.github.com`, which `site.js` asks for the latest release). If you add a script, font or image from another place, add it there too or the browser will block it. The pages carry full `roomtone.me` addresses for `og:url`, `og:image` and the canonical link, so shared links show the picture.
+`_headers` sets the security headers (a strict content policy that allows only this site and `api.github.com`, which `site.js` asks for the latest release). If you add a script, font or image from another place, add it there too or the browser will block it. The pages carry full `roomtone.me` addresses for `og:url`, `og:image` and the canonical link, so shared links show the picture. Cloudflare Pages serves clean addresses and redirects `/download.html` to `/download`, so the canonical and `og:url` tags name the clean form (`/download`, `/privacy`, `/support`, and `/` for home).
 
 The older option still works: GitHub Pages from `site/` with a workflow, at `https://chrispygee.github.io/Roomtone/` (every link is relative); the canonical link would then point at `roomtone.me`.
 
