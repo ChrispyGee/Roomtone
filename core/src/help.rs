@@ -276,7 +276,8 @@ mod unit {
     fn the_readme_download_links_match_this_version() {
         let readme = include_str!("../../README.md");
         let v = env!("CARGO_PKG_VERSION");
-        for file in ["macos-arm64.dmg", "windows-x64-setup.exe", "linux-x64.deb", "linux-x64.rpm", "macos-arm64.tar.gz", "windows-x64.zip", "linux-x64.tar.gz"] {
+        // The Windows setup program isn't advertised here (Windows users are sent to the Store).
+        for file in ["macos-arm64.dmg", "linux-x64.deb", "linux-x64.rpm", "macos-arm64.tar.gz", "windows-x64.zip", "linux-x64.tar.gz"] {
             let want = format!("releases/download/v{v}/roomtone-v{v}-{file}");
             assert!(readme.contains(&want), "README.md has no link to {want}; run scripts/set-download-links.sh {v}");
         }
