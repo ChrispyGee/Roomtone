@@ -302,7 +302,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `move_item` | Rearrange Favorites or Playlists (order kept on this device; §5) |
 | `move_playback` | Move the music from a room to another room, in either system; the first room stops (§4.1) |
 | `switch_input` | Line-in or TV input, optionally from another room |
-| `get_sound` *(read)*, `set_sound` | Bass, treble, loudness, night sound, speech enhancement, status light, and (only for a room that has them, listed under `home_theatre`) `sub_enabled`, `sub_level`, `sub_inverted`, `surround_enabled`, `surround_tv_level`, `surround_music_level`, `height_level`, `audio_delay`, `trueplay`; asking for one the room lacks is an error that says what it needs |
+| `get_sound` *(read)*, `set_sound` | Bass, treble, loudness, night sound, speech enhancement, status light, `balance` (-100 all left to 100 all right; only for a stereo pair, shown by `get_sound` and an error for a single speaker; new and untried on real speakers) and (only for a room that has them, listed under `home_theatre`) `sub_enabled`, `sub_level`, `sub_inverted`, `surround_enabled`, `surround_tv_level`, `surround_music_level`, `height_level`, `audio_delay`, `trueplay`; asking for one the room lacks is an error that says what it needs |
 | `get_speaker_layout` | Looking only: stereo pairs (the room's name, left and right speaker) and soundbars with their sub and rear speakers. Changing a layout is not offered to assistants, because it needs a person to confirm it in the window. |
 | `identify_speaker` | Blinks a speaker's status light a few times and puts it back (in the *Room names and sound* group) |
 | `list_alarms` *(read)*, `set_alarm_enabled` | Alarms |

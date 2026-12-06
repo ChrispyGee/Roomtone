@@ -71,6 +71,7 @@ pub enum Cmd {
     SleepTimer(String, Option<u32>),
     LoadRoomSettings(String),
     SetBass(String, i32),
+    SetBalance(String, i32),
     SetTreble(String, i32),
     SetLoudness(String, bool),
     SetNight(String, bool),
@@ -209,6 +210,7 @@ impl Cmd {
             Cmd::RoomVolume(r, _) => Some(format!("rv{r}")),
             Cmd::Seek(g, _) => Some(format!("sk{g}")),
             Cmd::SetBass(r, _) => Some(format!("ba{r}")),
+            Cmd::SetBalance(r, _) => Some(format!("bl{r}")),
             Cmd::SetTreble(r, _) => Some(format!("tr{r}")),
             _ => None,
         }
@@ -1092,6 +1094,7 @@ fn optimistic(s: &mut AppState, cmd: &Cmd) {
             s.recent.truncate(12);
         }
         Cmd::SetBass(r, v) => edit_settings(s, r, |st| st.bass = *v),
+        Cmd::SetBalance(r, v) => edit_settings(s, r, |st| st.balance = Some(*v)),
         Cmd::SetTreble(r, v) => edit_settings(s, r, |st| st.treble = *v),
         Cmd::SetLoudness(r, v) => edit_settings(s, r, |st| st.loudness = *v),
         Cmd::SetNight(r, v) => edit_settings(s, r, |st| st.night = Some(*v)),
@@ -1618,6 +1621,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
             Ok(())
         }
         Cmd::SetBass(r, v) => speaker::set_bass(&room_ip(&r)?, v),
+        Cmd::SetBalance(r, v) => speaker::set_balance(&room_ip(&r)?, v),
         Cmd::SetTreble(r, v) => speaker::set_treble(&room_ip(&r)?, v),
         Cmd::SetLoudness(r, v) => speaker::set_loudness(&room_ip(&r)?, v),
         Cmd::SetNight(r, v) => speaker::set_eq(&room_ip(&r)?, "NightMode", v),
@@ -6373,9 +6377,14 @@ mod unit {
         b.send_and_wait(Cmd::CreatePair("D-KITCHEN".into(), "D-STUDY".into()), wait).unwrap();
         assert!(!rooms(&b).contains(&"D-STUDY".to_string()), "the right speaker is part of the pair now");
         assert_eq!(b.lock().layout.as_ref().unwrap().pairs.len(), 1);
+        let balance = |b: &Backend| b.lock().find_room("D-KITCHEN").and_then(|(_, r)| r.settings.as_ref().and_then(|st| st.balance));
+        assert_eq!(balance(&b), Some(0), "a made pair starts centred");
+        b.send_and_wait(Cmd::SetBalance("D-KITCHEN".into(), -40), wait).unwrap();
+        assert_eq!(balance(&b), Some(-40));
         assert!(b.lock().household().unwrap().groups.iter().all(|g| !g.members.contains(&"D-STUDY".to_string())));
         b.send_and_wait(Cmd::SplitPair("D-KITCHEN".into()), wait).unwrap();
         assert!(rooms(&b).contains(&"D-STUDY".to_string()), "splitting brings it back as a room");
+        assert_eq!(balance(&b), None, "a single speaker has no balance");
         assert!(b.lock().layout.as_ref().unwrap().pairs.is_empty());
 
         b.send_and_wait(Cmd::AddSatellites("D-LIVING".into(), vec![("D-BEDROOM".into(), Role::RearLeft), ("D-STUDY".into(), Role::RearRight)]), wait).unwrap();
