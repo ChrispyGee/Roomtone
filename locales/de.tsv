@@ -1033,9 +1033,6 @@ Sign in with a code	Anmeldung mit Code
 Sign in on a web page	Anmeldung auf einer Webseite
 No service matches that.	Kein Dienst passt dazu.
 This service doesn't list a home page to browse. Use Search to find stations, shows and music from it.	Dieser Dienst zeigt keine Startseite zum Durchstöbern. Finde Sender, Sendungen und Musik darüber mit der Suche.
-Search by year, in the search page and in lists (and an experimental year look-up)	Suche nach Jahr, auf der Suchseite und in Listen (und eine experimentelle Jahressuche)
-Scan another network for speakers (IoT or guest networks)	Ein anderes Netzwerk nach Lautsprechern durchsuchen (IoT- oder Gastnetzwerke)
-More music services, about 100 in all, including radio services that need no sign-in	Mehr Musikdienste, rund 100 insgesamt, darunter Radiodienste ohne Anmeldung
 Top tracks	Beliebteste Titel
 Appears on	Erscheint auf
 Moving the music from {from} to {to}	Die Musik wird von {from} nach {to} verschoben
@@ -1073,3 +1070,6 @@ Hide	Ausblenden
 Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Ausblenden entfernt ihn nur aus deinen Listen und der Suche. Es wird nichts abgemeldet, und Favoriten, die du daraus gespeichert hast, spielen weiter.
 Show 1 hidden service	1 ausgeblendeten Dienst anzeigen
 Show {n} hidden services	{n} ausgeblendete Dienste anzeigen
+Speaker health: what to try when a speaker stops answering, and software updates you can follow	Lautsprecher-Zustand: was man tun kann, wenn ein Lautsprecher nicht mehr antwortet, und Software-Updates, die man verfolgen kann
+Move the music to another room, and arrange your Favorites and Playlists	Die Musik in einen anderen Raum verschieben und Favoriten und Playlists anordnen
+Balance for stereo pairs, and hiding the services you don't use	Balance für Stereopaare und das Ausblenden von Diensten, die du nicht nutzt

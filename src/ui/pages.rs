@@ -2950,9 +2950,9 @@ impl App {
             ui.add_space(6.0);
             ui.label(RichText::new(t!("What's new in this version")).color(TEXT()).strong());
             for line in [
-                t!("Search by year, in the search page and in lists (and an experimental year look-up)"),
-                t!("Scan another network for speakers (IoT or guest networks)"),
-                t!("More music services, about 100 in all, including radio services that need no sign-in"),
+                t!("Speaker health: what to try when a speaker stops answering, and software updates you can follow"),
+                t!("Move the music to another room, and arrange your Favorites and Playlists"),
+                t!("Balance for stereo pairs, and hiding the services you don't use"),
             ] {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("•").color(ACCENT()));

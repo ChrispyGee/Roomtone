@@ -1033,9 +1033,6 @@ Sign in with a code	Inicio de sesión con código
 Sign in on a web page	Inicio de sesión en una web
 No service matches that.	Ningún servicio coincide.
 This service doesn't list a home page to browse. Use Search to find stations, shows and music from it.	Este servicio no tiene una página de inicio para explorar. Usa la búsqueda para encontrar emisoras, programas y música.
-Search by year, in the search page and in lists (and an experimental year look-up)	Búsqueda por año, en la búsqueda y en las listas (y una consulta de año experimental)
-Scan another network for speakers (IoT or guest networks)	Buscar altavoces en otra red (redes IoT o de invitados)
-More music services, about 100 in all, including radio services that need no sign-in	Más servicios de música, unos 100 en total, incluidas radios sin inicio de sesión
 Top tracks	Canciones populares
 Appears on	Aparece en
 Moving the music from {from} to {to}	Moviendo la música de {from} a {to}
@@ -1073,3 +1070,6 @@ Hide	Ocultar
 Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Ocultar solo lo quita de tus listas y de la búsqueda. No se cierra ninguna sesión y los favoritos que guardaste de él siguen sonando.
 Show 1 hidden service	Mostrar 1 servicio oculto
 Show {n} hidden services	Mostrar {n} servicios ocultos
+Speaker health: what to try when a speaker stops answering, and software updates you can follow	Estado de los altavoces: qué probar cuando uno deja de responder, y actualizaciones de software que puedes seguir
+Move the music to another room, and arrange your Favorites and Playlists	Mueve la música a otra habitación y ordena tus Favoritos y listas de reproducción
+Balance for stereo pairs, and hiding the services you don't use	Balance para parejas estéreo y ocultar los servicios que no usas

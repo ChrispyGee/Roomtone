@@ -1033,9 +1033,6 @@ Sign in with a code	Connexion avec un code
 Sign in on a web page	Connexion sur une page web
 No service matches that.	Aucun service ne correspond.
 This service doesn't list a home page to browse. Use Search to find stations, shows and music from it.	Ce service n’a pas de page d’accueil à parcourir. Utilisez la recherche pour trouver des stations, des émissions et de la musique.
-Search by year, in the search page and in lists (and an experimental year look-up)	Recherche par année, dans la recherche et dans les listes (et une recherche d'année expérimentale)
-Scan another network for speakers (IoT or guest networks)	Analyser un autre réseau à la recherche d'enceintes (réseaux IoT ou invités)
-More music services, about 100 in all, including radio services that need no sign-in	Plus de services musicaux, une centaine au total, dont des radios sans connexion
 Top tracks	Titres populaires
 Appears on	Apparaît sur
 Moving the music from {from} to {to}	Déplacement de la musique de {from} vers {to}
@@ -1073,3 +1070,6 @@ Hide	Masquer
 Hiding only removes it from your lists and search. Nothing is signed out, and favorites you saved from it still play.	Masquer le retire seulement de tes listes et de la recherche. Rien n'est déconnecté, et les favoris que tu en as enregistrés se lisent toujours.
 Show 1 hidden service	Afficher 1 service masqué
 Show {n} hidden services	Afficher {n} services masqués
+Speaker health: what to try when a speaker stops answering, and software updates you can follow	État des enceintes : que faire quand une enceinte ne répond plus, et des mises à jour logicielles que vous pouvez suivre
+Move the music to another room, and arrange your Favorites and Playlists	Déplacez la musique vers une autre pièce et organisez vos Favoris et playlists
+Balance for stereo pairs, and hiding the services you don't use	Balance pour les paires stéréo et masquage des services que vous n'utilisez pas
