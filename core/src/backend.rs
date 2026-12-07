@@ -1295,9 +1295,8 @@ fn play_from_service(b: &Backend, ip: &str, gid: &str, item: Item, how: PlayHow,
     let error = first_error.unwrap_or_default();
     Err(if other_system {
         crate::t!(
-            "{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again. ({error})",
-            service = name,
-            error = error
+            "{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again.",
+            service = name
         )
     } else {
         crate::t!("{service} wouldn't play this ({error}). Check the account is added to your system in the speaker maker's app.", service = name, error = error)

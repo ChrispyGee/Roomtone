@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- When a service such as Spotify is signed in to your other system and you play it in a room on this one, the message no longer ends with a raw speaker error ("AddURIToQueue was refused (HTTP 500, code 800)"); it just says to add the service to this system in the speaker maker's app. Checked by tests; not seen on screen.
+
 ## [0.9.8] — 2026-12-06
 
 Speaker health and update progress, moving music between rooms, stereo-pair balance, and a lot more for the phone apps.

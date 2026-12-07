@@ -952,7 +952,7 @@ Updated to {version}	Actualizado a {version}
 The update hasn't finished after 45 minutes: {done} of {total} speakers are on {version}. They may still be working; check the speakers.	La actualización no ha terminado tras 45 minutos: {done} de {total} altavoces tienen {version}. Puede que sigan trabajando; revisa los altavoces.
 Update finished: every speaker is now on {version}.	Actualización terminada: todos los altavoces están ahora en {version}.
 Alarms have had little testing on real speakers, so check that one rings before you rely on it.	Las alarmas se han probado poco en altavoces reales, así que comprueba que una suena antes de fiarte de ella.
-{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again. ({error})	{service} aún no está añadido a este sistema: el inicio de sesión de {service} en Roomtone pertenece a tu otro sistema. Añade {service} a este sistema en la app del fabricante de los altavoces y vuelve a intentarlo. ({error})
+{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again.	{service} aún no está añadido a este sistema: el inicio de sesión de {service} en Roomtone pertenece a tu otro sistema. Añade {service} a este sistema en la app del fabricante de los altavoces y vuelve a intentarlo.
 Alarm ringing in {room}	La alarma suena en {room}
 No alarm is ringing in that room right now	Ahora mismo no suena ninguna alarma en esa habitación
 Snooze {n} min	Posponer {n} min

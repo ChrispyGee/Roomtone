@@ -952,7 +952,7 @@ Updated to {version}	Bijgewerkt naar {version}
 The update hasn't finished after 45 minutes: {done} of {total} speakers are on {version}. They may still be working; check the speakers.	De update is na 45 minuten niet klaar: {done} van {total} speakers hebben {version}. Ze zijn misschien nog bezig; controleer de speakers.
 Update finished: every speaker is now on {version}.	Update klaar: alle speakers staan nu op {version}.
 Alarms have had little testing on real speakers, so check that one rings before you rely on it.	Wekkers zijn weinig getest op echte speakers, controleer dus of er een afgaat voordat je erop vertrouwt.
-{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again. ({error})	{service} is nog niet aan dit systeem toegevoegd: de {service}-aanmelding van Roomtone hoort bij je andere systeem. Voeg {service} toe aan dit systeem in de app van de speakerfabrikant en probeer het opnieuw. ({error})
+{service} isn't added to this system yet: Roomtone's {service} sign-in belongs to your other system. Add {service} to this system in the speaker maker's app, then try again.	{service} is nog niet aan dit systeem toegevoegd: de {service}-aanmelding van Roomtone hoort bij je andere systeem. Voeg {service} toe aan dit systeem in de app van de speakerfabrikant en probeer het opnieuw.
 Alarm ringing in {room}	De wekker gaat in {room}
 No alarm is ringing in that room right now	In die kamer gaat nu geen wekker af
 Snooze {n} min	{n} min snoozen
