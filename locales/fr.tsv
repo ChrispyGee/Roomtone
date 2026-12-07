@@ -1073,4 +1073,4 @@ Show {n} hidden services	Afficher {n} services masqués
 Speaker health: what to try when a speaker stops answering, and software updates you can follow	État des enceintes : que faire quand une enceinte ne répond plus, et des mises à jour logicielles que vous pouvez suivre
 Move the music to another room, and arrange your Favorites and Playlists	Déplacez la musique vers une autre pièce et organisez vos Favoris et playlists
 Balance for stereo pairs, and hiding the services you don't use	Balance pour les paires stéréo et masquage des services que vous n'utilisez pas
-“{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station.	« {title} » n'émet pas en ce moment, ou c'est un type de flux que vos enceintes ne savent pas lire. Essayez une autre station.
+“{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station. ({error})	« {title} » n'émet pas en ce moment, ou c'est un type de flux que vos enceintes ne savent pas lire. Essayez une autre station. ({error})

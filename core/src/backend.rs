@@ -1212,7 +1212,12 @@ fn explain_refusal(b: &Backend, item: &Item, err: String) -> String {
     // Code 714 (illegal MIME type) on an internet radio station: the address answered with a web
     // page or a format the speakers can't play, which is what a station that has gone off the air does.
     if err.contains("code 714") && is_web_radio(&item.uri) {
-        return crate::t!("“{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station.", title = item.title).to_string();
+        return crate::t!(
+            "“{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station. ({error})",
+            title = item.title,
+            error = err
+        )
+        .to_string();
     }
     if !err.contains("code 402") {
         return err;
@@ -6033,8 +6038,8 @@ mod unit {
         let other = "SetAVTransportURI was refused (HTTP 500, code 714)".to_string();
         assert_eq!(explain_refusal(&b, &item("x-sonosapi-hls:abc?sid=325&sn=4"), other.clone()), other, "a service favorite with another code is left as it was");
         let gone = explain_refusal(&b, &item("x-rincon-mp3radio://example.com/s"), other.clone());
-        assert!(gone.contains("Radio 2") && gone.contains("Try another station") && !gone.contains("714"), "{gone}");
-        assert!(!explain_refusal(&b, &item("https://example.com/s"), other.clone()).contains("714"), "an https station too");
+        assert!(gone.contains("Radio 2") && gone.contains("Try another station") && gone.contains("code 714"), "plain words first, the speaker's own detail kept: {gone}");
+        assert!(explain_refusal(&b, &item("https://example.com/s"), other.clone()).contains("Try another station"), "an https station too");
         assert_eq!(explain_refusal(&b, &item("x-file-cifs://nas/a.mp3"), other.clone()), other, "a song file is left as it was");
     }
 
