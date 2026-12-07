@@ -1059,7 +1059,10 @@ impl AppState {
     }
 
     pub fn toast(&mut self, text: impl Into<String>, error: bool) {
-        self.toasts.push(Toast { text: text.into(), at: Instant::now(), error });
+        let text = text.into();
+        // The same note again (a double click) replaces the one showing instead of stacking up.
+        self.toasts.retain(|t| t.text != text);
+        self.toasts.push(Toast { text, at: Instant::now(), error });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
@@ -1271,6 +1274,15 @@ mod unit {
         let mut empty = AppState::default();
         empty.ensure_selection();
         assert!(empty.selected_group.is_none());
+    }
+
+    #[test]
+    fn the_same_toast_twice_shows_once() {
+        let mut s = AppState::default();
+        s.toast("same", true);
+        s.toast("other", false);
+        s.toast("same", true);
+        assert_eq!(s.toasts.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["other", "same"]);
     }
 
     #[test]

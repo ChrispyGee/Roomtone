@@ -1073,3 +1073,4 @@ Show {n} hidden services	Mostrar {n} servicios ocultos
 Speaker health: what to try when a speaker stops answering, and software updates you can follow	Estado de los altavoces: qué probar cuando uno deja de responder, y actualizaciones de software que puedes seguir
 Move the music to another room, and arrange your Favorites and Playlists	Mueve la música a otra habitación y ordena tus Favoritos y listas de reproducción
 Balance for stereo pairs, and hiding the services you don't use	Balance para parejas estéreo y ocultar los servicios que no usas
+“{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station. ({error})	«{title}» no está emitiendo ahora, o es un tipo de emisión que tus altavoces no pueden reproducir. Prueba con otra emisora. ({error})
