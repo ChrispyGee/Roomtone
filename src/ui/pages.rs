@@ -270,17 +270,18 @@ impl App {
 
     /// The sound of what's playing (format, sample rate, bit depth, bitrate) where the speaker says,
     /// and a plain list of what it sent, to copy into a report.
-    fn quality_row(&mut self, ui: &mut Ui, now: &NowPlaying) {
+    fn quality_row(&mut self, ui: &mut Ui, s: &AppState, now: &NowPlaying) {
         let mut q = crate::quality::of(&now.uri, &now.media_uri, &now.track_meta);
         // An internet stream: with the look-up on, ask the stream itself what it says about its sound.
         let mut stream_note: Option<String> = None;
-        let probing = self.backend.lock().config.probe_streams;
+        // `s` is the state the window already holds locked for this frame: locking again here would hang the app.
+        let probing = s.config.probe_streams;
         // A stream's address, or for a podcast episode (one file) its own address.
         let address = if now.is_stream { crate::stream_probe::address(&now.uri, &now.media_uri) } else { crate::stream_probe::file_address(&now.uri) };
         if probing {
             if let Some(url) = address {
                 self.ask_once(&format!("probe:{url}"), std::time::Duration::from_secs(60), Cmd::ProbeStream(url.clone()));
-                match self.backend.lock().probes.get(&url) {
+                match s.probes.get(&url) {
                     Some(crate::stream_probe::State::Found(p)) => q.add_stream(p, now.duration),
                     Some(crate::stream_probe::State::Failed(why)) => stream_note = Some(t!("The stream didn't answer: {why}", why = why).to_string()),
                     _ => {}
@@ -2083,7 +2084,7 @@ impl App {
                 }
                 clipped_label(ui, &g.now.album, 14.0, TEXT_FAINT(), cw, false);
                 if !g.now.is_empty() {
-                    self.quality_row(ui, &g.now);
+                    self.quality_row(ui, s, &g.now);
                 }
                 ui.add_space(18.0);
                 let dur = g.now.duration;

@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- The window could freeze for good on the Now Playing page, with the Stream Deck link going dead as well. The song-quality row asked for the app's state a second time while the window already had it. Seen as a hung 0.9.7 on a Mac; the fix is checked by building, tests and a look at Now Playing in the demo.
+
 ## [0.9.8] — 2026-12-06
 
 Speaker health and update progress, moving music between rooms, stereo-pair balance, and a lot more for the phone apps.
