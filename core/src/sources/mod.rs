@@ -257,6 +257,45 @@ pub fn tracks_for(item: &Item, config: &Config) -> Result<Vec<Item>, String> {
 }
 
 /// Every source search can look in: the fixed ones plus each connected streaming service.
+/// Whether a system can use a service. Each system offers its own list (the same service can have
+/// another number, and many are missing), and a sign-in works only on the system it was made on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServiceState {
+    /// Not in the system's list: it can't play from it.
+    NotOffered,
+    /// Offered, and a sign-in made on this system (or one that has played here), or it needs no sign-in.
+    Here,
+    /// Signed in only on another system, and nothing has played from it here yet.
+    ElsewhereOnly,
+    /// Offered, but nobody is signed in to it.
+    NotConnected,
+}
+
+/// The service number Sonos Radio has. On current systems TuneIn stations play through it.
+const SONOS_RADIO: u32 = 303;
+const TUNEIN: u32 = 254;
+
+pub fn service_state(config: &Config, catalogue: &[smapi::MusicService], household: &str, sid: u32) -> ServiceState {
+    // With no list yet (not asked, or the speakers didn't answer) nothing is ruled out.
+    let listed = |id: u32| catalogue.iter().find(|m| m.sid == id);
+    if !catalogue.is_empty() {
+        let offered = listed(sid).is_some() || (sid == TUNEIN && listed(SONOS_RADIO).is_some());
+        if !offered {
+            return ServiceState::NotOffered;
+        }
+        if listed(sid).is_some_and(|m| m.auth == "Anonymous") || sid == TUNEIN || sid == SONOS_RADIO {
+            return ServiceState::Here;
+        }
+    }
+    let played = config.service_plays.iter().any(|p| p.household == household && p.sid == sid);
+    match config.account(sid) {
+        Some(a) if a.household.is_empty() || a.household == household || played => ServiceState::Here,
+        Some(_) => ServiceState::ElsewhereOnly,
+        None if played => ServiceState::Here,
+        None => ServiceState::NotConnected,
+    }
+}
+
 pub fn all_search_sources(config: &Config) -> Vec<String> {
     let mut v: Vec<String> = SEARCH_SOURCES.iter().map(|s| s.to_string()).collect();
     v.extend(config.accounts.iter().map(|a| format!("svc:{}", a.sid)));
@@ -267,6 +306,25 @@ pub fn all_search_sources(config: &Config) -> Vec<String> {
 mod unit {
     fn offered(sid: u32, name: &str, auth: &str, uri: &str) -> smapi::MusicService {
         smapi::MusicService { sid, name: name.into(), uri: uri.into(), auth: auth.into(), manifest: String::new() }
+    }
+
+    #[test]
+    fn a_system_can_use_a_service_it_offers_and_is_signed_in_on_or_has_played() {
+        let cat = |ids: &[(u32, &str)]| -> Vec<smapi::MusicService> { ids.iter().map(|(s, a)| offered(*s, "S", a, "https://x")).collect() };
+        let mut c = Config::default();
+        c.accounts.push(crate::config::Account { sid: 9, name: "Spotify".into(), household: "HOME".into(), ..Default::default() });
+        let reception = cat(&[(9, "AppLink"), (254, "Anonymous"), (303, "DeviceLink")]);
+        let london = cat(&[(12, "AppLink"), (303, "DeviceLink")]);
+        use ServiceState::*;
+        assert_eq!(service_state(&c, &reception, "HOME", 9), Here, "signed in on this system");
+        assert_eq!(service_state(&c, &reception, "REC", 9), ElsewhereOnly, "signed in on another system only");
+        assert_eq!(service_state(&c, &london, "LON", 9), NotOffered, "not in this system's list (it numbers Spotify 12)");
+        assert_eq!(service_state(&c, &london, "LON", 254), Here, "TuneIn plays through Sonos Radio");
+        assert_eq!(service_state(&c, &reception, "REC", 201), NotOffered);
+        assert_eq!(service_state(&c, &[], "REC", 9), ElsewhereOnly, "no list yet: only the sign-in decides");
+        c.service_plays.push(crate::config::ServicePlay { household: "REC".into(), sid: 9 });
+        assert_eq!(service_state(&c, &reception, "REC", 9), Here, "it has played here");
+        assert_eq!(service_state(&Config::default(), &reception, "REC", 9), NotConnected);
     }
 
     #[test]

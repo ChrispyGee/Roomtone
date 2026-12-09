@@ -273,7 +273,8 @@ impl Mcp {
     pub(super) fn find_service(&self, wanted: &str) -> Result<(u32, String), String> {
         let s = self.b.lock();
         let w = wanted.trim().to_lowercase();
-        let svc = s.music_services.iter().find(|m| m.name.to_lowercase() == w).or_else(|| s.music_services.iter().find(|m| !w.is_empty() && m.name.to_lowercase().contains(&w)));
+        let cat = s.active_catalogue();
+        let svc = cat.iter().find(|m| m.name.to_lowercase() == w).or_else(|| cat.iter().find(|m| !w.is_empty() && m.name.to_lowercase().contains(&w)));
         match svc {
             Some(m) => Ok((m.sid, m.name.clone())),
             None => Err(format!("“{wanted}” isn't one of the services this system offers. See list_services.")),
@@ -292,11 +293,13 @@ impl Mcp {
                     } else {
                         "switched off"
                     }
+                } else if s.config.account(svc.sid).is_some() && s.service_state(svc.sid) == crate::sources::ServiceState::ElsewhereOnly {
+                    "connected on your other system only (not yet used on this one)"
                 } else if s.config.account(svc.sid).is_some() {
                     "connected (browse, search and play)"
                 } else if !svc.note.is_empty() {
                     "favorites only (sign-in only works in the speaker maker's app)"
-                } else if live && !s.music_services.iter().any(|m| m.sid == svc.sid) {
+                } else if live && !s.active_catalogue().iter().any(|m| m.sid == svc.sid) {
                     "not offered on this system"
                 } else {
                     "ready to connect (sign in from Roomtone's Settings › Services)"
@@ -312,19 +315,23 @@ impl Mcp {
     /// The other services the system offers (BBC Sounds, Audible, TuneIn...), which can be connected
     /// from Roomtone's Settings › Services.
     fn more_services_status(&self, s: &AppState) -> String {
-        let all_extras = crate::sources::extra_services(&s.music_services);
+        let all_extras = crate::sources::extra_services(s.active_catalogue());
         let hidden: Vec<&str> = all_extras.iter().filter(|m| s.config.service_hidden(m.sid)).map(|m| m.name.as_str()).collect();
         let extras: Vec<_> = all_extras.into_iter().filter(|m| !s.config.service_hidden(m.sid)).collect();
         if extras.is_empty() && hidden.is_empty() {
             return String::new();
         }
-        let (on, off): (Vec<_>, Vec<_>) = extras.iter().partition(|m| s.config.account(m.sid).is_some());
+        let (signed_in, off): (Vec<&&crate::sources::smapi::MusicService>, Vec<_>) = extras.iter().partition(|m| s.config.account(m.sid).is_some());
+        let (on, elsewhere): (Vec<_>, Vec<_>) = signed_in.into_iter().partition(|m| s.service_state(m.sid) != crate::sources::ServiceState::ElsewhereOnly);
         let names = |v: &[&&crate::sources::smapi::MusicService]| {
             v.iter().map(|m| if m.auth == "Anonymous" { format!("{} (no sign-in)", m.name) } else { m.name.clone() }).collect::<Vec<_>>().join(", ")
         };
         let mut out = String::from("\nMore services this system offers:");
         if !on.is_empty() {
             out.push_str(&format!("\n  connected: {}", names(&on)));
+        }
+        if !elsewhere.is_empty() {
+            out.push_str(&format!("\n  connected on your other system only (not yet used on this one): {}", names(&elsewhere)));
         }
         out.push_str(&format!("\n  not connected (connect from Roomtone's Settings › Services; a service may not allow apps other than the speaker maker's): {}", names(&off)));
         if !hidden.is_empty() {

@@ -169,6 +169,13 @@ pub struct Scene {
     pub layout: Option<SceneLayout>,
 }
 
+/// A service that played on a system, so that system is known to be able to use it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct ServicePlay {
+    pub household: String,
+    pub sid: u32,
+}
+
 /// A streaming service this app has been signed in to.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Account {
@@ -442,6 +449,10 @@ pub struct Config {
     pub services: Vec<String>,
     #[serde(default)]
     pub accounts: Vec<Account>,
+    /// Services that have played on a system (its household id and the service number). A system that
+    /// has played one can use it, whichever system the sign-in was made on.
+    #[serde(default)]
+    pub service_plays: Vec<ServicePlay>,
     /// Streaming services (by the speakers' service number) the person doesn't want to see: left
     /// out of More services, Music Library and Search. Nothing is signed out and saved favorites
     /// from them still play.
@@ -566,6 +577,7 @@ impl Default for Config {
             podcasts: vec![],
             services: default_services(),
             accounts: vec![],
+            service_plays: vec![],
             hidden_services: vec![],
             favorites: vec![],
             groups: vec![],

@@ -802,6 +802,8 @@ pub struct AppState {
     pub local_status: String,
     /// Streaming services the speakers say they support.
     pub music_services: Vec<crate::sources::smapi::MusicService>,
+    /// What each system offers, by household id: the list differs between systems (and the same service can have another number).
+    pub catalogues: HashMap<String, Vec<crate::sources::smapi::MusicService>>,
     pub link: Option<LinkState>,
     pub reconnecting: bool,
     /// Polls of the selected room that failed in a row.
@@ -964,6 +966,7 @@ impl Default for AppState {
             config: crate::config::Config::default(),
             local_status: String::new(),
             music_services: vec![],
+            catalogues: HashMap::new(),
             link: None,
             reconnecting: false,
             failures: 0,
@@ -1043,6 +1046,25 @@ impl AppState {
     /// Every room's address in the active system, the first room's first.
     pub fn room_ips(&self) -> Vec<String> {
         self.household().map(|h| h.rooms.iter().map(|r| r.ip.clone()).filter(|ip| !ip.is_empty()).collect()).unwrap_or_default()
+    }
+    /// What the shown system offers (its own list once known, else the one list from before).
+    pub fn active_catalogue(&self) -> &[crate::sources::smapi::MusicService] {
+        self.household().map(|h| self.catalogue_of(&h.id)).unwrap_or(&self.music_services)
+    }
+    /// What one system offers (the list from before while it hasn't been asked).
+    pub fn catalogue_of(&self, household: &str) -> &[crate::sources::smapi::MusicService] {
+        self.catalogues.get(household).map(|v| v.as_slice()).unwrap_or(&self.music_services)
+    }
+    /// Whether the system a song would play on can use a service.
+    pub fn service_state(&self, sid: u32) -> crate::sources::ServiceState {
+        match self.target_household() {
+            Some(h) => crate::sources::service_state(&self.config, self.catalogue_of(&h.id), &h.id, sid),
+            None => crate::sources::ServiceState::Here,
+        }
+    }
+    /// The system the selected room is in, else the shown one: where a song from Search or Browse would play.
+    pub fn target_household(&self) -> Option<&Household> {
+        self.selected_group.as_ref().and_then(|g| self.find_group(g)).map(|(h, _)| h).or_else(|| self.household())
     }
     pub fn any_ip(&self) -> Option<String> {
         self.household().and_then(|h| h.rooms.first()).map(|r| r.ip.clone())

@@ -799,8 +799,15 @@ impl App {
             .config
             .accounts
             .iter()
-            .filter(|a| !s.config.service_hidden(a.sid))
-            .map(|a| (format!("SVC:{}/", a.sid), a.name.clone(), t!("Browse playlists, albums, artists and more").to_string(), Icon::Services))
+            .filter(|a| !s.config.service_hidden(a.sid) && s.service_state(a.sid) != crate::sources::ServiceState::NotOffered)
+            .map(|a| {
+                let sub = if s.service_state(a.sid) == crate::sources::ServiceState::ElsewhereOnly {
+                    t!("Signed in on your other system").to_string()
+                } else {
+                    t!("Browse playlists, albums, artists and more").to_string()
+                };
+                (format!("SVC:{}/", a.sid), a.name.clone(), sub, Icon::Services)
+            })
             .collect();
         cards.extend(fav_cards);
         self.category_cards(ui, &cards);
@@ -1780,7 +1787,8 @@ impl App {
                 ui.spacing_mut().item_spacing.x = 14.0;
                 for svc in chunk {
                     let account = s.config.account(svc.sid).cloned();
-                    let offered = s.music_services.iter().any(|m| m.sid == svc.sid);
+                    let offered = s.active_catalogue().iter().any(|m| m.sid == svc.sid);
+                    let elsewhere = s.service_state(svc.sid) == crate::sources::ServiceState::ElsewhereOnly;
                     ui.allocate_ui_with_layout(vec2(cw, 140.0), Layout::top_down(Align::Min), |ui| {
                         card_frame().show(ui, |ui| {
                             ui.set_width(cw - 32.0);
@@ -1791,7 +1799,9 @@ impl App {
                                 ui.vertical(|ui| {
                                     ui.horizontal(|ui| {
                                         ui.label(RichText::new(crate::i18n::tr(svc.name)).size(15.0).color(TEXT()));
-                                        if account.is_some() {
+                                        if account.is_some() && elsewhere {
+                                            chip(ui, t!("Connected on your other system"), TEXT_DIM());
+                                        } else if account.is_some() {
                                             chip(ui, t!("Connected"), GOOD());
                                         } else if !svc.note.is_empty() {
                                             chip(ui, t!("Favorites only"), TEXT_DIM());
@@ -1875,7 +1885,7 @@ impl App {
     /// Every other service the system offers (BBC Sounds, Audible, TuneIn...), to connect and use
     /// the way the ones above are. Whether a service lets this app in is up to the service.
     fn more_services(&mut self, ui: &mut Ui, s: &AppState, live: bool) {
-        let extras = crate::sources::extra_services(&s.music_services);
+        let extras = crate::sources::extra_services(s.active_catalogue());
         if extras.is_empty() {
             return;
         }

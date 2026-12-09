@@ -1223,7 +1223,7 @@ fn explain_refusal(b: &Backend, item: &Item, err: String) -> String {
         return err;
     }
     let Some(sid) = service_of(&item.uri) else { return err };
-    let service = b.lock().music_services.iter().find(|s| s.sid == sid).map(|s| s.name.clone());
+    let service = b.lock().active_catalogue().iter().find(|s| s.sid == sid).map(|s| s.name.clone());
     match service {
         Some(service) => crate::t!(
             "“{title}” comes from {service}, which isn't set up on this system yet. Add {service} in the Sonos app, then try again.",
@@ -1542,6 +1542,9 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
             match service_of(&item.uri) {
                 Some(sid) if b.lock().config.account(sid).is_some() => play_from_service(b, &ip, &g, item.clone(), how, sid)?,
                 _ => speaker::play_item(&ip, &g, &item, how).map_err(|e| explain_refusal(b, &item, e))?,
+            }
+            if let Some(sid) = service_of(&item.uri) {
+                record_service_play(b, &g, sid);
             }
             b.lock().toast(played(how, &item.title), false);
             if let Some(ep) = episode {
@@ -2881,7 +2884,7 @@ fn connect_service(b: &Backend, ctx: &Waker, sid: u32) -> Result<(), String> {
         if s.phase != Phase::Live {
             return Err(crate::t!("Connecting a service needs your speakers on the network").into());
         }
-        let svc = s.music_services.iter().find(|m| m.sid == sid).cloned().ok_or(crate::t!("Your speakers don't offer that service"))?;
+        let svc = s.active_catalogue().iter().find(|m| m.sid == sid).cloned().ok_or(crate::t!("Your speakers don't offer that service"))?;
         let h = s.household().ok_or("No system")?;
         let ip = h.rooms.first().map(|r| r.ip.clone()).ok_or("No speaker")?;
         (svc, ip, h.id.clone())
@@ -3028,6 +3031,14 @@ fn search_everywhere(b: &Backend, ctx: &Waker, term: String) {
             b.lock().browse.insert(key, Browse::Ready(vec![]));
             continue;
         }
+        // A service the room's system doesn't offer can't play there, so it isn't searched. One signed in
+        // only on another system is searched but says so.
+        let state = src.strip_prefix("svc:").and_then(|x| x.parse::<u32>().ok()).map(|sid| b.lock().service_state(sid));
+        if state == Some(crate::sources::ServiceState::NotOffered) {
+            b.lock().browse.insert(key, Browse::Ready(vec![]));
+            continue;
+        }
+        let elsewhere = state == Some(crate::sources::ServiceState::ElsewhereOnly);
         let (b2, ctx2, cfg2, ip2, term2) = (b.clone(), ctx.clone(), cfg.clone(), ip.clone(), term.clone());
         let src = src.to_string();
         thread::spawn(move || {
@@ -3090,6 +3101,10 @@ fn search_everywhere(b: &Backend, ctx: &Waker, term: String) {
                     for i in v.iter_mut() {
                         if i.source.is_empty() || matches!(src.as_str(), "favorites" | "playlists" | "library") {
                             i.source = src.clone();
+                        }
+                        if elsewhere {
+                            let note = crate::t!("Signed in on your other system").to_string();
+                            i.description = if i.description.is_empty() { note } else { format!("{note} · {}", i.description) };
                         }
                     }
                     Browse::Ready(v)
@@ -3222,6 +3237,12 @@ fn remember_speakers(b: &Backend) {
     }
 }
 
+/// Whether some system's list of services hasn't been read yet.
+fn catalogues_missing(b: &Backend) -> bool {
+    let s = b.lock();
+    s.catalogues.len() < s.households.len()
+}
+
 fn fetch_music_services(b: &Backend) {
     // Saved sign-ins already have their names, so search and the library can label them at once.
     let saved: Vec<crate::sources::smapi::MusicService> = b
@@ -3232,15 +3253,43 @@ fn fetch_music_services(b: &Backend) {
         .map(|a| crate::sources::smapi::MusicService { sid: a.sid, name: a.name.clone(), uri: String::new(), auth: String::new(), manifest: String::new() })
         .collect();
     crate::sources::learn_service_names(&saved);
-    let ip = b.lock().any_ip();
-    if let Some(ip) = ip {
+    // Each system offers its own list, so ask one speaker of every system (the first that answers).
+    let systems: Vec<(String, Vec<String>)> = b.lock().households.iter().map(|h| (h.id.clone(), h.rooms.iter().map(|r| r.ip.clone()).collect())).collect();
+    if !systems.is_empty() {
         let b2 = b.clone();
         thread::spawn(move || {
-            if let Ok(list) = speaker::music_services(&ip) {
-                crate::sources::learn_service_names(&list);
-                b2.lock().music_services = list;
+            for (id, ips) in systems {
+                if let Some(list) = ips.iter().find_map(|ip| speaker::music_services(ip).ok()) {
+                    crate::sources::learn_service_names(&list);
+                    let mut s = b2.lock();
+                    if s.household().is_some_and(|h| h.id == id) {
+                        s.music_services = list.clone();
+                    }
+                    s.catalogues.insert(id, list);
+                }
             }
         });
+    }
+}
+
+/// Remember that a service played on the system the group is in: it can use it from now on.
+fn record_service_play(b: &Backend, gid: &str, sid: u32) {
+    let changed = {
+        let mut s = b.lock();
+        let Some(household) = s.find_group(gid).map(|(h, _)| h.id.clone()) else { return };
+        let play = crate::config::ServicePlay { household, sid };
+        if s.config.service_plays.contains(&play) {
+            false
+        } else {
+            s.config.service_plays.push(play);
+            true
+        }
+    };
+    if changed {
+        let cfg = b.lock().config.clone();
+        if let Err(e) = cfg.save() {
+            b.lock().toast(crate::t!("Couldn't save settings: {error}", error = e), true);
+        }
     }
 }
 
@@ -3357,7 +3406,7 @@ fn background_scan(b: &Backend, ctx: &Waker) {
         if added > 0 {
             b.lock().toast(crate::tn!(added, "Found 1 more speaker", "Found {n} more speakers"), false);
         }
-        if b.lock().music_services.is_empty() {
+        if catalogues_missing(b) {
             fetch_music_services(b);
         }
         remember_speakers(b);
@@ -3780,6 +3829,10 @@ fn poller(b: Backend, ctx: Waker) {
         };
         match phase {
             Phase::Live => {
+                // A system whose list of services we don't have yet is asked again about once a minute.
+                if tick % 60 == 3 && catalogues_missing(&b) {
+                    fetch_music_services(&b);
+                }
                 // When the speakers report changes themselves, asking is only a safety net.
                 let quiet = |g: &str| events_reliable(&b, g);
                 if let Some(g) = &selected {
