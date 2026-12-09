@@ -96,7 +96,7 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"service": {"type": "string", "description": "e.g. Sonos Radio"}, "hidden": {"type": "boolean", "default": true}}, "required": ["service"]}),
             true,
         ),
-        ("list_services", "The streaming services and free sources, and whether each is connected, ready to connect, favorites only or switched on.", json!({"type": "object", "properties": {}}), false),
+        ("list_services", "The streaming services and free sources, and whether each is connected, ready to connect, favorites only or switched on. Give a room to see the services of the system that room is in.", json!({"type": "object", "properties": {"room": room}}), false),
         (
             "check_service",
             "Check a connected streaming service end to end without playing anything: browsing, search and which of the system's accounts plays it.",
@@ -351,6 +351,7 @@ impl Mcp {
         let result: ToolResult = (|| match name {
             "browse" => match str_arg("ref") {
                 None => {
+                    self.use_system_of(a)?;
                     let root = self.browse_root();
                     Ok(self.list_text("b", &root, "Nothing to browse yet."))
                 }
@@ -727,7 +728,10 @@ impl Mcp {
                 self.wait(Cmd::DeleteGroup(real.clone()))?;
                 Ok(format!("Deleted group “{real}”"))
             }
-            "list_services" => Ok(self.service_status()),
+            "list_services" => {
+                self.use_system_of(a)?;
+                Ok(self.service_status())
+            }
             "connect_service" => {
                 let wanted = str_arg("service").unwrap_or_default();
                 let (sid, name) = self.find_service(&wanted)?;

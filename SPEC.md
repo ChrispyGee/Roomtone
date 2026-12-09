@@ -330,7 +330,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `keep_in_step` | Preview (default) or `apply` copying favorites, playlists and alarms between systems, one way (`from` S1 or S2) or both; only adds. Applying is in *Saved items* |
 | `save_group`, `delete_saved_group` | Named groups for `use_saved_group` (rooms of one system) |
 | `connect_service`, `service_sign_in`, `disconnect_service` | Sign in to a streaming service the system offers: `connect_service` starts it and returns the service's web address and code; `service_sign_in` reports waiting, connected or failed (or cancels); `disconnect_service` signs Roomtone out (the speakers' own sign-in is untouched). The phone apps use these |
-| `list_services` *(read)*, `check_service` *(read)* | Each service's state (hidden ones are named); an end-to-end check of a connected one without playing anything |
+| `list_services` *(read)*, `check_service` *(read)* | Each service's state (hidden ones are named; `list_services` takes an optional `room` and then lists the services of that room's system, as `browse` and `list_favorites` do); an end-to-end check of a connected one without playing anything |
 | `hide_service` | Hide a music service by name or number (`hidden: false` shows it again); it leaves the services list, Music Library, Search and the `browse` top level. Saved as `hidden_services`; nothing is signed out. The phone apps use it |
 | `find_speakers` *(read)* | Search the network again |
 | `add_station`, `remove_station` | My stations |

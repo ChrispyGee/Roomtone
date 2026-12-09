@@ -6,6 +6,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- The assistant's `list_services`, and `browse` with no ref, now take an optional `room` and answer for the system that room is in, as `list_favorites` and `browse` with a ref already did. Before, they always answered for the system shown in the app, so a phone with an S1 room chosen still listed the S2 system's services. Seen with a phone on the real S1 and Den systems; a test with two systems of different services covers it.
 - A service whose songs are in a system's queue now counts as set up on that system. Read from the speakers on 2026-12-09: the Den's queue was 31 Spotify songs and one of the S1 rooms had BBC Sounds in its queue, though Roomtone's own sign-ins for those were made on the other system, so Browse and Search wrongly said *Signed in on your other system* for them. Checked by building and running the tests and by reading the real queues; the change itself has no test of its own and wasn't seen on screen.
 
 ### Changed
