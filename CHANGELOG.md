@@ -6,6 +6,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- A service whose songs are in a system's queue now counts as set up on that system. Read from the speakers on 2026-12-09: the Den's queue was 31 Spotify songs and one of the S1 rooms had BBC Sounds in its queue, though Roomtone's own sign-ins for those were made on the other system, so Browse and Search wrongly said *Signed in on your other system* for them. Checked by building and running the tests and by reading the real queues; the change itself has no test of its own and wasn't seen on screen.
+
+### Changed
+
 - **Browse and Search follow the room's system.** Each system offers a different list of services, so Roomtone now reads the list of every system and uses the one for the room you've selected: a service that room's system doesn't offer isn't searched or shown (on a One SL, for example, Spotify can have another service number than the one Roomtone is signed in with), and one signed in only on your other system says *Signed in on your other system* instead of failing when you press play. A service that has played on a system counts as usable there; TuneIn and the no-sign-in services work wherever they are listed. Settings › Services and the assistant's `list_services` say the same. Checked with unit tests and read-only against two real One SL systems (their lists); not yet seen on screen, and not tried on the S1 system or the Den.
 - The list of services is now also asked for again about once a minute while a system's list is missing. In a run from the saved speakers (headless), no list was ever read and every service showed *Not offered on this system*; I didn't find why the first read didn't happen there, so this is a safety net rather than a proven fix.
 
