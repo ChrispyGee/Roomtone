@@ -27,7 +27,7 @@ Each call is an HTTP POST to `http://<ip>:1400<control path>` with `SOAPACTION: 
 | ZoneGroupTopology (`/ZoneGroupTopology/Control`) | `GetZoneGroupState`, `CheckForUpdate`, `BeginSoftwareUpdate` |
 | DeviceProperties (`/DeviceProperties/Control`) | `GetHouseholdID`, `GetZoneAttributes`, `SetZoneAttributes` (rename), `GetLEDState`, `SetLEDState` |
 | AlarmClock (`/AlarmClock/Control`) | `ListAlarms`, `CreateAlarm`, `UpdateAlarm`, `DestroyAlarm`, `GetTimeNow` (its `CurrentTimeZone` is all zeros when the system has no time zone set, and then its alarms never ring; read when alarms load) |
-| MusicServices (`/MusicServices/Control`) | `ListAvailableServices` (the services this system offers, with their numbers and API addresses) |
+| MusicServices (`/MusicServices/Control`) | `ListAvailableServices` (the services this system offers, with their numbers and API addresses; **differs between systems**: another list, and the same service can have another number, e.g. Spotify 9 or 12. It is the catalogue, not what is set up) |
 | SystemProperties (`/SystemProperties/Control`) | `GetString` (the device id used for streaming sign-in) |
 
 **Grouping**: a room joins a group by `SetAVTransportURI` to `x-rincon:<coordinator uuid>`, and leaves with `BecomeCoordinatorOfStandaloneGroup`. A group's id is its coordinator's uuid.
