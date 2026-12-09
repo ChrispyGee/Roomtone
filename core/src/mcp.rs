@@ -2298,7 +2298,13 @@ mod unit {
         assert!(tool(&m, "hide_service", json!({"service": "Not a service"})).1);
         // A room's own system decides what is listed: give the two demo systems different catalogues.
         {
-            let svc = |sid: u32, name: &str| crate::sources::smapi::MusicService { sid, name: name.into(), uri: "https://example.com/smapi".into(), auth: "AppLink".into(), manifest: String::new() };
+            let svc = |sid: u32, name: &str| crate::sources::smapi::MusicService {
+                sid,
+                name: name.into(),
+                uri: "https://example.com/smapi".into(),
+                auth: "AppLink".into(),
+                manifest: String::new(),
+            };
             let mut s = m.b.lock();
             s.catalogues.insert("demo-s2".into(), vec![svc(9, "Spotify"), svc(1234, "Only On S2")]);
             s.catalogues.insert("demo-s1".into(), vec![svc(9, "Spotify"), svc(4321, "Only On S1")]);
