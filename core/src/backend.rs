@@ -3554,6 +3554,12 @@ fn load_queue(b: &Backend, gid: &str) -> Result<(), String> {
     let ip = need(b.lock().coordinator_ip(gid), n_!("That room"))?;
     let mut q = speaker::queue(&ip)?;
     crate::sources::memory::enrich(&mut q);
+    // A queue full of songs from a service shows that the system has it set up, whichever system
+    // Roomtone's own sign-in was made on.
+    let seen: std::collections::BTreeSet<u32> = q.iter().filter_map(|i| service_of(&i.uri)).filter(|sid| b.lock().config.account(*sid).is_some()).collect();
+    for sid in seen {
+        record_service_play(b, gid, sid);
+    }
     if let Some(g) = b.lock().group_mut(gid) {
         g.queue = Some(q);
     }
