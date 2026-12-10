@@ -42,6 +42,9 @@ Speaker health and update progress, moving music between rooms, stereo-pair bala
 - **Search one music service.** The assistant's `search` tool takes an optional `service` (for example Spotify) to look only in that connected service; the phone apps use it for *Search in*.
 - **The assistant link can connect music services.** `connect_service`, `service_sign_in` and `disconnect_service` (71 tools in all) start a service sign-in, report whether it was approved and sign Roomtone out again; the phone apps use them.
 
+### Changed
+- **The website's privacy page no longer says the phone apps aren't released.** It now describes them as they will ship: nothing collected, notifications on Android, payments left to the stores, and the Lyrics look-up as the only thing that can leave your network.
+
 ### Fixed
 - **Lyrics: the search fallback prefers the right recording.** When the exact lookup finds nothing, the search can return several versions of a song (live, cover, remix). Roomtone now picks the one within 5 seconds of the playing song's length, and only otherwise the first with words, as before. Unit-tested with made-up search results; not tried against the real service.
 - **Lyrics: the `[mm:ss:xx]` time style and the `[offset:…]` tag are read.** Some files write the hundredths after a second colon (`[01:23:45]`), which dropped the line; some carry an offset in milliseconds to line the words up with the song (`[offset:+500]`), which was ignored. Both work now, and a time never goes below zero. Found by trying odd inputs, not from a reported case.
