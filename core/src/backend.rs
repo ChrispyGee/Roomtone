@@ -121,6 +121,8 @@ pub enum Cmd {
     MoveItem(String, usize, usize),
     /// Choose what happens to shuffle when an album ("album") or playlist ("playlist") is started: "shuffle", "order" or "" (leave as it is).
     SetStartMode(String, String),
+    /// Give a system (by household id) a name of the person's own, or "" to go back to "S1 system" / "S2 system". Kept on this device.
+    RenameSystem(String, String),
     /// Move what a group is playing to another group (any system): it starts there, and stops here.
     MovePlayback(String, String),
     /// Ask the speakers of a system (by household id) whether newer software is available.
@@ -1498,6 +1500,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::MovePlayback(..)
         | Cmd::MoveItem(..)
         | Cmd::SetStartMode(..)
+        | Cmd::RenameSystem(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)
@@ -2408,6 +2411,22 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
             }
             let (b2, l2, f2) = (b.clone(), lead.clone(), follow.clone());
             thread::spawn(move || sync_link(&b2, &l2, &f2));
+            Ok(None)
+        }
+        Cmd::RenameSystem(household, name) => {
+            let name = crate::model::clean_system_name(&name);
+            {
+                let mut s = b.lock();
+                if !s.households.iter().any(|h| h.id == household) {
+                    return Err(crate::t!("That system isn't here any more.").into());
+                }
+                if name.is_empty() {
+                    s.config.system_names.remove(&household);
+                } else {
+                    s.config.system_names.insert(household, name);
+                }
+            }
+            save(b);
             Ok(None)
         }
         Cmd::SetStartMode(kind, mode) => {
@@ -4363,7 +4382,7 @@ fn merge_reports(into: &mut crate::backup::Report, from: crate::backup::Report) 
 fn system_for(b: &Backend, household: &str) -> (Option<ActiveSystem>, String) {
     let s = b.lock();
     let Some(h) = s.households.iter().find(|h| h.id == household) else { return (None, String::new()) };
-    let name = crate::t!("{system} system", system = h.system.label()).to_string();
+    let name = s.system_title(&h.id);
     let demo = s.phase == Phase::Demo;
     let ip = if demo { None } else { h.rooms.first().map(|r| r.ip.clone()) };
     if !demo && (s.phase != Phase::Live || ip.is_none()) {

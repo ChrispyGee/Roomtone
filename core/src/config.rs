@@ -559,6 +559,10 @@ pub struct Config {
     /// `shuffle`, `order`, or not listed to leave it as it was.
     #[serde(default)]
     pub start_modes: std::collections::HashMap<String, String>,
+    /// Names the person gave their systems, by household id. Kept on this device only; nothing is
+    /// written to the speakers. A system with no entry is shown as "S1 system" / "S2 system".
+    #[serde(default)]
+    pub system_names: std::collections::HashMap<String, String>,
 }
 
 fn default_volume_step() -> u8 {
@@ -610,6 +614,7 @@ impl Default for Config {
             room_order: vec![],
             item_order: Default::default(),
             start_modes: Default::default(),
+            system_names: Default::default(),
         }
     }
 }
