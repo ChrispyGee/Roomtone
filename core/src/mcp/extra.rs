@@ -163,10 +163,10 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "keep_in_step",
-            "Copy favorites, playlists and alarms between systems (an S1 and an S2 system can't share them, so this keeps them alike). With apply false it only says what would be added. from names the system to copy from (S1 or S2); leave it out to copy both ways.",
+            "Copy favorites, playlists and alarms between systems (an S1 and an S2 system can't share them, so this keeps them alike). With apply false it only says what would be added. from names the system to copy from (its id or name from get_status, or S1 or S2 when only one is of that kind); leave it out to copy both ways.",
             json!({"type": "object", "properties": {
                 "apply": {"type": "boolean", "default": false},
-                "from": {"type": "string", "enum": ["S1", "S2"]},
+                "from": {"type": "string", "description": "A system's id or name from get_status, or S1 / S2 when only one system is of that kind."},
                 "favorites": {"type": "boolean", "default": true},
                 "playlists": {"type": "boolean", "default": true},
                 "alarms": {"type": "boolean", "default": true}
@@ -936,13 +936,27 @@ impl Mcp {
             "keep_in_step" => {
                 let ids: Vec<String> = self.b.lock().households.iter().filter(|h| h.is_set_up()).map(|h| h.id.clone()).collect();
                 if ids.len() < 2 {
-                    return Err("Keeping systems in step needs two systems (an S1 and an S2). Only one was found.".into());
+                    return Err("Keeping systems in step needs two systems. Only one was found.".into());
                 }
                 let from = match str_arg("from") {
                     None => None,
-                    Some(g) => Some(
-                        self.b.lock().households.iter().find(|h| h.system.label().eq_ignore_ascii_case(&g)).map(|h| h.id.clone()).ok_or(format!("There's no {g} system here."))?,
-                    ),
+                    Some(g) => {
+                        let s = self.b.lock();
+                        let labels = s.system_labels();
+                        let named = |f: &dyn Fn(usize) -> bool| (0..s.households.len()).filter(|&i| s.households[i].is_set_up() && f(i)).collect::<Vec<_>>();
+                        let mut hits = named(&|i| s.households[i].id == g);
+                        if hits.is_empty() {
+                            hits = named(&|i| labels[i].title.eq_ignore_ascii_case(g.trim()));
+                        }
+                        if hits.is_empty() {
+                            hits = named(&|i| s.households[i].system.label().eq_ignore_ascii_case(g.trim()));
+                        }
+                        match hits.as_slice() {
+                            [i] => Some(s.households[*i].id.clone()),
+                            [] => return Err(format!("There's no system called \"{g}\" here. Use an id or name from get_status.")),
+                            _ => return Err(format!("More than one system matches \"{g}\". Use an id or name from get_status.")),
+                        }
+                    }
                 };
                 let sections = crate::backup::Sections {
                     favorites: bool_arg("favorites").unwrap_or(true),

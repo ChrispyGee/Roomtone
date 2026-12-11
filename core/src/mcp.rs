@@ -655,7 +655,8 @@ impl Mcp {
                     .map(|h| {
                         let behind = s.update_behind.get(&h.id).cloned().unwrap_or_default();
                         let n = if behind.is_empty() { h.rooms.len().max(1) } else { behind.len() };
-                        let mut o = json!({"system": h.system.label(), "name": s.system_title(&h.id), "rooms": h.rooms.iter().map(|r| r.name.clone()).collect::<Vec<_>>()});
+                        let mut o =
+                            json!({"system": h.system.label(), "id": h.id, "name": s.system_title(&h.id), "rooms": h.rooms.iter().map(|r| r.name.clone()).collect::<Vec<_>>()});
                         let (state, extra) = match s.updates.get(&h.id) {
                             None => ("not_checked", json!({})),
                             Some(UpdateState::Checking) => ("checking", json!({})),
@@ -699,6 +700,8 @@ impl Mcp {
                     .map(|h| {
                         json!({
                             "system": h.system.label(),
+                            "id": h.household,
+                            "name": s.system_title(&h.household),
                             "notes": h.notes,
                             "rooms": h.rooms.iter().map(|r| json!({
                                 "name": r.name, "model": r.model, "software": r.version,
@@ -2316,6 +2319,37 @@ mod unit {
         assert!(said.starts_with("No speakers answered in 10.254.254.8/30 (2 addresses tried)"), "{said}");
         let (text, _) = tool(&m, "keep_in_step", json!({}));
         assert!(!text.is_empty());
+    }
+
+    #[test]
+    fn health_and_updates_say_which_system_and_keep_in_step_takes_a_name() {
+        let m = link();
+        m.b.lock().config.mcp.allow_saved = true;
+        let status: Value = serde_json::from_str(&ok(&m, "get_status", json!({}))).unwrap();
+        let id = status["systems"][0]["id"].as_str().unwrap().to_string();
+        let health: Value = serde_json::from_str(&ok(&m, "get_health", json!({}))).unwrap();
+        assert_eq!(health["systems"][0]["id"], id.as_str());
+        assert_eq!(health["systems"][0]["name"], status["systems"][0]["name"]);
+        let up: Value = serde_json::from_str(&ok(&m, "get_update_status", json!({}))).unwrap();
+        assert_eq!(up["systems"][0]["id"], id.as_str());
+        // keep_in_step finds the system to copy from by id, by name or by its kind, and refuses what it can't find or tell apart.
+        let (said, err) = tool(&m, "keep_in_step", json!({"from": "No such system"}));
+        assert!(err && said.contains("get_status"), "{said}");
+        assert!(!tool(&m, "keep_in_step", json!({"from": id.clone()})).1);
+        let name = status["systems"][0]["name"].as_str().unwrap().to_string();
+        assert!(!tool(&m, "keep_in_step", json!({"from": name.to_lowercase()})).1);
+        let kind = status["systems"][0]["system"].as_str().unwrap().to_string();
+        assert!(!tool(&m, "keep_in_step", json!({"from": kind})).1);
+        // Two systems of one kind: the kind alone is ambiguous, an id still works.
+        {
+            let mut s = m.b.lock();
+            let mut twin = s.households[0].clone();
+            twin.id = "twin-household".into();
+            s.households.push(twin);
+        }
+        let (said, err) = tool(&m, "keep_in_step", json!({"from": status["systems"][0]["system"]}));
+        assert!(err && said.contains("More than one"), "{said}");
+        assert!(!tool(&m, "keep_in_step", json!({"from": id})).1);
     }
 
     #[test]
