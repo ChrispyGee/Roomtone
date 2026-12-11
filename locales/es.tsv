@@ -1076,3 +1076,7 @@ Balance for stereo pairs, and hiding the services you don't use	Balance para par
 “{title}” isn't broadcasting right now, or it isn't a kind of stream your speakers can play. Try another station. ({error})	«{title}» no está emitiendo ahora, o es un tipo de emisión que tus altavoces no pueden reproducir. Prueba con otra emisora. ({error})
 Signed in on your other system	Con sesión en tu otro sistema
 Connected on your other system	Conectado en tu otro sistema
+Name this system	Poner nombre a este sistema
+Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.	Solo tú ves este nombre, en este dispositivo. No se cambia nada en los altavoces. Déjalo vacío para volver a S1 o S2.
+Rename this system…	Cambiar el nombre de este sistema…
+That system isn't here any more.	Ese sistema ya no está aquí.

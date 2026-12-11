@@ -123,7 +123,7 @@ impl App {
             t!("Home"),
             &format!(
                 "{} · {} · {}",
-                t!("{system} system", system = h.system.label()),
+                s.system_title(&h.id),
                 tn!(h.rooms.len(), "1 room", "{n} rooms"),
                 if playing == 0 { t!("nothing playing").to_string() } else { tn!(playing, "1 playing", "{n} playing") }
             ),
@@ -2054,7 +2054,7 @@ impl App {
             }
             ui.label(RichText::new(t!("Playing in {room}", room = h.group_name(g))).size(13.0).color(TEXT_DIM()));
             ui.add_space(6.0);
-            chip(ui, &t!("{system} system", system = h.system.label()), system_tint(h.system));
+            chip(ui, &s.system_title(&h.id), system_tint(h.system));
             if !g.now.source.is_empty() {
                 chip(ui, &g.now.source, TEXT_DIM());
             }
@@ -2770,7 +2770,11 @@ impl App {
     fn rooms_lists(&mut self, ui: &mut Ui, s: &AppState) {
         for (i, h) in s.households.iter().enumerate() {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("{system} system", system = h.system.label())).size(19.0).color(TEXT()).strong());
+                let label = &s.system_labels()[i];
+                ui.label(RichText::new(&label.title).size(19.0).color(TEXT()).strong());
+                if pill(ui, None, t!("Rename"), false).clicked() {
+                    self.rename_system = Some((h.id.clone(), if label.custom { label.title.clone() } else { String::new() }));
+                }
                 chip(ui, if h.system == System::S1 { t!("Legacy firmware 11.x") } else { t!("Current firmware") }, system_tint(h.system));
                 if i == s.active {
                     chip(ui, t!("Active"), GOOD());
@@ -2925,7 +2929,7 @@ impl App {
                             [first, .., last] => format!(" · {}", t!("software {version}", version = format!("{first}–{last}"))),
                         };
                         let demo = if s.phase == Phase::Demo { format!(" · {}", t!("Demo")) } else { String::new() };
-                        ui.label(RichText::new(format!("{} · {}{software}{demo}", t!("{system} system", system = h.system.label()), tn!(h.rooms.len(), "1 room", "{n} rooms"))).color(TEXT()));
+                        ui.label(RichText::new(format!("{} · {}{software}{demo}", s.system_title(&h.id), tn!(h.rooms.len(), "1 room", "{n} rooms"))).color(TEXT()));
                     }
                 });
                 ui.end_row();
@@ -3134,7 +3138,7 @@ impl App {
                     ui.vertical(|ui| {
                         ui.set_max_width((ui.available_width() - 190.0).max(160.0));
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(t!("{system} system", system = h.system.label())).color(TEXT()));
+                            ui.label(RichText::new(s.system_title(&h.id)).color(TEXT()));
                             if !versions.is_empty() {
                                 chip(ui, &t!("software {version}", version = versions.join(", ")), system_tint(h.system));
                             }
@@ -3282,7 +3286,7 @@ impl App {
             for h in &s.households {
                 let mut on = ids.contains(&h.id);
                 let names: Vec<&str> = h.rooms.iter().map(|r| r.name.as_str()).collect();
-                if ui.checkbox(&mut on, format!("{} · {}", t!("{system} system", system = h.system.label()), names.join(", "))).changed() {
+                if ui.checkbox(&mut on, format!("{} · {}", s.system_title(&h.id), names.join(", "))).changed() {
                     ids.retain(|i| i != &h.id);
                     if on {
                         ids.push(h.id.clone());
@@ -3304,7 +3308,7 @@ impl App {
                     self.sync_from = one_way.then(|| ids.first().cloned().unwrap_or_default());
                 }
                 if let Some(from) = self.sync_from.clone() {
-                    let label = |id: &str| s.households.iter().find(|h| h.id == id).map(|h| t!("{system} system", system = h.system.label()).to_string()).unwrap_or_default();
+                    let label = |id: &str| s.households.iter().find(|h| h.id == id).map(|h| s.system_title(&h.id).to_string()).unwrap_or_default();
                     egui::ComboBox::from_id_salt("sync_from").selected_text(label(&from)).show_ui(ui, |ui| {
                         for id in &ids {
                             if ui.selectable_label(*id == from, label(id)).clicked() {
@@ -3493,7 +3497,7 @@ impl App {
                     for h in &s.households {
                         let mut on = targets.contains(&h.id);
                         let names: Vec<&str> = h.rooms.iter().map(|r| r.name.as_str()).collect();
-                        if ui.checkbox(&mut on, format!("{} · {}", t!("{system} system", system = h.system.label()), names.join(", "))).changed() {
+                        if ui.checkbox(&mut on, format!("{} · {}", s.system_title(&h.id), names.join(", "))).changed() {
                             targets.retain(|t| t != &h.id);
                             if on {
                                 targets.push(h.id.clone());
@@ -4514,7 +4518,7 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            chip(ui, &t!("{system} system", system = h.system.label()), system_tint(h.system));
+            chip(ui, &s.system_title(&h.id), system_tint(h.system));
             if !r.model.is_empty() {
                 chip(ui, &r.model, TEXT_DIM());
             }
