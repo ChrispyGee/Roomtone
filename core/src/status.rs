@@ -83,6 +83,8 @@ pub struct RoomHealth {
 /// One system's health: its speakers and anything worth saying about the system as a whole.
 #[derive(Clone, Debug)]
 pub struct SystemHealth {
+    /// The system's household id, to tell systems of one kind apart.
+    pub household: String,
     pub system: crate::model::System,
     pub rooms: Vec<RoomHealth>,
     pub notes: Vec<String>,
@@ -151,7 +153,7 @@ pub fn health(s: &crate::model::AppState) -> Vec<SystemHealth> {
             if let Some(spread) = version_spread(&pairs) {
                 notes.push(crate::t!("These speakers are on different software versions ({versions}). They can behave oddly until they match; use Check for updates to bring them together.", versions = spread));
             }
-            SystemHealth { system: h.system, rooms, notes }
+            SystemHealth { household: h.id.clone(), system: h.system, rooms, notes }
         })
         .collect()
 }

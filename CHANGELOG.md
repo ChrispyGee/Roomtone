@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+
+- **The assistant can tell same-kind systems apart.** `get_health` and `get_update_status` now give each system's `id` (and `get_health` its `name`), as `get_status` does, and `keep_in_step`'s `from` takes a system's id or name as well as S1 or S2 (refusing an unknown name, or "S2" when two systems are S2). The phone apps use these so three S2 systems are no longer one heading. Checked with a unit test that adds a second system of one kind to the demo; not tried on real speakers.
+
 ### Added
 
 - **Name your systems.** Systems used to be labelled only "S1 system" or "S2 system" (and "S2 system 2", "S2 system 3"), which tells you nothing with several systems of one kind. Right-click a system in the sidebar › *Rename this system…* (or *Rename* beside its heading in the Rooms list) to give it a name of your own; the name replaces the label everywhere (sidebar, Rooms list, Settings, backup and sync lists, play-along list, update messages, the assistant's status), and clearing it goes back to the default. Without a name, systems that share a kind show their rooms underneath to tell them apart. Kept on this device only (`system_names` in `config.json`, by household id); nothing is written to the speakers. The assistant has `rename_system` (77 tools by default, 80 with every switch on), and `get_status` now gives each system's `id`, `name`, `custom_name` and room `hint` for the phone apps. Checked with unit tests and the demo window in English and German (dark); the demo has one system of each kind, so the room hints for several same-kind systems are covered by a unit test only. Not tried on real speakers, and not seen in light mode.

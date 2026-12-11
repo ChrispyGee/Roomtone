@@ -300,7 +300,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `play_from_queue`, `remove_from_queue`, `clear_queue` | Queue control by position; `remove_from_queue` takes an optional `count` to remove that many songs in a row in one request |
 | `group_rooms`, `ungroup_room`, `group_all`, `use_saved_group` | Grouping within one system |
 | `play_along`, `stop_play_along` | Play along across systems (§4.1) |
-| `rename_system` | Give a system a name of the person's own, or clear it (this device only; §4.1 System names). `get_status` and `get_update_status` give each system's `name`; `get_status` also its `id`, `custom_name` and a `hint` of rooms |
+| `rename_system` | Give a system a name of the person's own, or clear it (this device only; §4.1 System names). `get_status`, `get_update_status` and `get_health` give each system's `id` and `name`; `get_status` also its `custom_name` and a `hint` of rooms |
 | `set_start_mode` | Shuffle, order or leave it when an album or playlist is started (§5) |
 | `move_item` | Rearrange Favorites or Playlists (order kept on this device; §5) |
 | `move_playback` | Move the music from a room to another room, in either system; the first room stops (§4.1) |
@@ -329,7 +329,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `get_volume_limits`, `set_volume_limits` | Read and change the volume safeguards (each room's highest volume, quiet hours as HH:MM and a highest volume, *keep down*). Changing them is in *Names and sound*. Same rules as the Volume safeguards setting |
 | `add_speaker` | Add a speaker by its IPv4 address when it isn't found; says whether a new room appeared |
 | `scan_network` | Try every address of a network range (`192.168.20.0/24`, `192.168.20`, `192.168.20.10-50`; home-network addresses only, at most 1,024) for speakers on another network, and add what answers; says what was found, and gives `found` (addresses), `tried`, `total` and `finished` as data |
-| `keep_in_step` | Preview (default) or `apply` copying favorites, playlists and alarms between systems, one way (`from` S1 or S2) or both; only adds. Applying is in *Saved items* |
+| `keep_in_step` | Preview (default) or `apply` copying favorites, playlists and alarms between systems, one way (`from` is a system's id or name from `get_status`, or S1 / S2 when only one system is of that kind; an unknown or ambiguous one is refused) or both; only adds. Applying is in *Saved items* |
 | `save_group`, `delete_saved_group` | Named groups for `use_saved_group` (rooms of one system) |
 | `connect_service`, `service_sign_in`, `disconnect_service` | Sign in to a streaming service the system offers: `connect_service` starts it and returns the service's web address and code; `service_sign_in` reports waiting, connected or failed (or cancels); `disconnect_service` signs Roomtone out (the speakers' own sign-in is untouched). The phone apps use these |
 | `list_services` *(read)*, `check_service` *(read)* | Each service's state (hidden ones are named; `list_services` takes an optional `room` and then lists the services of that room's system, as `browse` and `list_favorites` do); an end-to-end check of a connected one without playing anything |
