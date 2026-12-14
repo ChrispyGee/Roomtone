@@ -1082,3 +1082,6 @@ Rename this system…	Dit systeem hernoemen…
 That system isn't here any more.	Dat systeem is er niet meer.
 Hide room volumes	Kamervolumes verbergen
 Show room volumes	Kamervolumes tonen
+Phone	Telefoon
+Share my music with Roomtone on my phone	Mijn muziek delen met Roomtone op mijn telefoon
+Lets Roomtone on your phone play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask. Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Laat Roomtone op je telefoon nummers afspelen uit de muziekmappen van deze computer, ook nummers die de speakers daaruit via het netwerk lezen. Zolang dit aanstaat, maakt deze computer zich bekend op je thuisnetwerk en antwoordt hij op apps die erom vragen. Alleen de nummers in de mappen die Roomtone leest worden gedeeld, alleen op je thuisnetwerk en alleen met apps die erom vragen. Er wordt niets via internet verstuurd en er wordt verder niets van deze computer gedeeld. Standaard uit.

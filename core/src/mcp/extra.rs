@@ -42,8 +42,8 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "resolve_address",
-            "For an app that plays music itself (a phone, say): the web address, title, artist, album, picture and length of a ref, when it is plain web audio (radio, podcast episode, Internet Archive file, a song served from this computer's library). Otherwise says why it can only play on Sonos speakers. Plays nothing and touches no speaker.",
-            json!({"type": "object", "properties": {"ref": reff}, "required": ["ref"]}),
+            "For an app that plays music itself (a phone, say): the web address, title, artist, album, picture and length of a ref, when it is plain web audio (radio, podcast episode, Internet Archive file, a song served from this computer's library). A song on a network share (listed with share: true) is found on the person's own computer when `computer` (its home-network address, like 192.168.1.20 or 192.168.1.20:52880) is given and Roomtone is open there; with `computer` and no ref it checks that computer and says how many songs it holds. Otherwise says why it can only play on Sonos speakers. Plays nothing and touches no speaker.",
+            json!({"type": "object", "properties": {"ref": reff, "computer": {"type": "string", "description": "The address of the computer where Roomtone is open, on the same home network."}}}),
             false,
         ),
         ("list_recent", "What was played recently from this app, with refs to play again.", json!({"type": "object", "properties": {}}), false),
@@ -483,8 +483,18 @@ impl Mcp {
                 }
             }
             "resolve_address" => {
+                let computer = str_arg("computer").unwrap_or_default();
+                if str_arg("ref").is_none() && !computer.trim().is_empty() {
+                    let songs = crate::sources::computer::check(&computer)?;
+                    set_structured(json!({"songs": songs}));
+                    return Ok(format!("Roomtone is open on that computer and holds {songs} songs."));
+                }
                 let item = self.item_by_ref(&str_arg("ref").ok_or("Give a ref from browse, search, list_favorites or list_recent.")?)?;
-                let mut found = crate::sources::local_address(&item)?;
+                let mut found = if crate::sources::computer::is_share_song(&item) && !computer.trim().is_empty() {
+                    crate::sources::computer::resolve(&item, &computer)?
+                } else {
+                    crate::sources::local_address(&item)?
+                };
                 if found.is_stream {
                     found.url = crate::sources::radio::resolve_stream(&found.url);
                 }

@@ -1082,3 +1082,6 @@ Rename this system…	Cambiar el nombre de este sistema…
 That system isn't here any more.	Ese sistema ya no está aquí.
 Hide room volumes	Ocultar volúmenes de las habitaciones
 Show room volumes	Mostrar volúmenes de las habitaciones
+Phone	Teléfono
+Share my music with Roomtone on my phone	Compartir mi música con Roomtone en mi teléfono
+Lets Roomtone on your phone play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask. Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Permite que Roomtone en tu teléfono reproduzca canciones de las carpetas de música de este ordenador, incluidas las canciones que los altavoces leen de ellas por la red. Mientras esté activado, este ordenador se anuncia en tu red doméstica y responde a las aplicaciones que preguntan. Solo se comparten las canciones de las carpetas que Roomtone lee, solo en tu red doméstica y solo con las aplicaciones que lo piden. No se envía nada por internet y no se comparte nada más de este ordenador. Desactivado por defecto.
