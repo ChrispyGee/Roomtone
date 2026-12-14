@@ -515,6 +515,11 @@ pub struct Config {
     /// No longer used: the media keys feature was removed. Kept so older settings files still load.
     #[serde(default = "yes")]
     pub media_keys: bool,
+    /// Share the music folders with Roomtone on the person's phone (off until switched on): while on,
+    /// the music server answers the phone apps' questions and the computer advertises itself on the
+    /// home network.
+    #[serde(default)]
+    pub share_music: bool,
     /// Show lyrics for the song that's playing (experimental; off until switched on). Asks
     /// lrclib.net for them.
     #[serde(default)]
@@ -602,6 +607,7 @@ impl Default for Config {
             check_new_versions: false,
             last_version_check: 0,
             media_keys: true,
+            share_music: false,
             show_lyrics: false,
             probe_streams: false,
             look_up_years: false,

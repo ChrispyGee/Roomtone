@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{OnceLock, RwLock};
 use std::thread;
 use std::time::Duration;
@@ -187,6 +187,11 @@ pub(crate) fn is_local(ip: IpAddr) -> bool {
             a.is_loopback() || (a.segments()[0] & 0xfe00) == 0xfc00 || (a.segments()[0] & 0xffc0) == 0xfe80
         }
     }
+}
+
+/// Is this a computer on a home or office network (or this one)?
+pub(crate) fn is_local_ip(ip: IpAddr) -> bool {
+    is_local(ip)
 }
 
 /// Read one line of a request, but never more than `MAX_HEAD_LINE` bytes of it.
@@ -557,6 +562,203 @@ fn search_in(l: &Library, term: &str) -> Vec<Item> {
     out
 }
 
+// ---------- sharing with the phone apps ----------
+
+static SHARING: AtomicBool = AtomicBool::new(false);
+
+/// The DNS-SD service type phones look for. Only the port, a short name and a version are
+/// advertised: no file names, no counts.
+pub const SERVICE_TYPE: &str = "_roomtone._tcp.local.";
+
+/// Is this computer sharing its music folders with the phone apps? (The setting; off until switched on.)
+pub fn sharing() -> bool {
+    SHARING.load(Ordering::SeqCst)
+}
+
+/// Switch sharing with the phone apps on or off. Off: the questions a phone asks (`/hello`,
+/// `/share`, and songs or pictures fetched with `?s=1`) are refused and the computer stops
+/// advertising itself. On: it advertises (when the music server is running). Speakers are never
+/// affected: they fetch songs without `?s=1`.
+pub fn set_sharing(on: bool) {
+    SHARING.store(on, Ordering::SeqCst);
+    advertise(on);
+}
+
+/// A short, plain name for this computer, as the phone shows it.
+#[allow(dead_code)]
+fn computer_name() -> String {
+    let raw =
+        std::env::var("COMPUTERNAME").ok().or_else(|| std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok())).unwrap_or_default();
+    let name: String = raw.trim().trim_end_matches(".local").chars().filter(|c| !c.is_control()).take(40).collect();
+    if name.is_empty() {
+        "Computer".into()
+    } else {
+        name
+    }
+}
+
+#[cfg(all(feature = "advertise", not(test)))]
+fn advertiser() -> &'static std::sync::Mutex<Option<(mdns_sd::ServiceDaemon, String)>> {
+    static A: OnceLock<std::sync::Mutex<Option<(mdns_sd::ServiceDaemon, String)>>> = OnceLock::new();
+    A.get_or_init(Default::default)
+}
+
+#[cfg(all(feature = "advertise", not(test)))]
+fn advertise(on: bool) {
+    use mdns_sd::{ServiceDaemon, ServiceInfo};
+    let Ok(mut slot) = advertiser().lock() else { return };
+    if let Some((daemon, full)) = slot.take() {
+        let _ = daemon.unregister(&full);
+        let _ = daemon.shutdown();
+    }
+    let Some(port) = port().get().copied().filter(|_| on) else { return };
+    let name = computer_name();
+    let host: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let props = [("v", "1"), ("name", name.as_str())];
+    let Ok(info) = ServiceInfo::new(SERVICE_TYPE, &name, &format!("{host}.local."), lan_ip(), port, &props[..]) else { return };
+    let info = info.enable_addr_auto();
+    let full = info.get_fullname().to_string();
+    if let Ok(daemon) = ServiceDaemon::new() {
+        if daemon.register(info).is_ok() {
+            *slot = Some((daemon, full));
+        } else {
+            let _ = daemon.shutdown();
+        }
+    }
+}
+
+#[cfg(any(not(feature = "advertise"), test))]
+fn advertise(_on: bool) {}
+
+/// The plain "sharing is off" answer.
+fn sharing_off(stream: &mut TcpStream) -> std::io::Result<()> {
+    let body = r#"{"sharing":"off"}"#;
+    write!(stream, "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+}
+
+// ---------- songs on a network share ----------
+
+/// The folders of a `x-file-cifs://<host>/<share>/<folder>/<file>` address, percent-decoded, with the
+/// host dropped. The first one is the share's name.
+fn share_segments(uri: &str) -> Option<Vec<String>> {
+    let rest = uri.trim().strip_prefix("x-file-cifs://")?;
+    let (_host, path) = rest.split_once('/')?;
+    let segs: Vec<String> = crate::m3u::percent_decode(path).split(['/', '\\']).filter(|s| !s.is_empty()).map(str::to_string).collect();
+    (!segs.is_empty()).then_some(segs)
+}
+
+/// What the person's phone knows about a song on a share, to find the same song here.
+#[derive(Default, Debug, Clone)]
+pub struct ShareQuery {
+    pub uri: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration: f32,
+}
+
+/// How a share address was matched to a file in the music folders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Match {
+    /// The file's folders and name end the way the share path does, and only one file does.
+    Path,
+    /// Title, artist and album are the same, the length agrees, and only one file does.
+    Tags,
+}
+
+fn same(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// The one indexed file that is the song at this share address, or nothing. Never a guess: two
+/// candidates, or none, mean nothing.
+///
+/// 1. By path: the share's name is dropped (the share may be a parent or a child of an indexed
+///    folder), and the rest, at least a folder and a file name, must end the file's path. If
+///    several files qualify, the song's title must tell them apart.
+/// 2. By tags: title and artist (and album when the phone has one) equal, and, when both lengths are
+///    known, within three seconds.
+fn match_share<'a>(l: &'a Library, q: &ShareQuery) -> Option<(&'a Track, Match)> {
+    if let Some(segs) = share_segments(&q.uri) {
+        let want: Vec<String> = segs[1..].iter().map(|s| s.to_lowercase()).collect();
+        if want.len() >= 2 {
+            let ends = |t: &Track| {
+                let have: Vec<String> = t.path.components().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect();
+                have.len() >= want.len() && have[have.len() - want.len()..] == want[..]
+            };
+            let found: Vec<&Track> = l.tracks.iter().filter(|t| ends(t)).collect();
+            match found.as_slice() {
+                [one] => return Some((one, Match::Path)),
+                [] => {}
+                many => {
+                    let titled: Vec<&&Track> = many.iter().filter(|t| !q.title.trim().is_empty() && same(&t.title, &q.title)).collect();
+                    if let [one] = titled.as_slice() {
+                        return Some((one, Match::Path));
+                    }
+                    return None;
+                }
+            }
+        }
+    }
+    if q.title.trim().is_empty() || q.artist.trim().is_empty() {
+        return None;
+    }
+    let found: Vec<&Track> = l
+        .tracks
+        .iter()
+        .filter(|t| same(&t.title, &q.title) && same(&t.artist, &q.artist))
+        .filter(|t| q.album.trim().is_empty() || same(&t.album, &q.album))
+        .filter(|t| q.duration <= 0.0 || t.duration <= 0.0 || (t.duration - q.duration).abs() <= 3.0)
+        .collect();
+    match found.as_slice() {
+        [one] => Some((one, Match::Tags)),
+        _ => None,
+    }
+}
+
+/// The JSON a phone gets for a song on a share: this server's own paths (never a host), or `null`.
+fn share_answer(q: &ShareQuery) -> String {
+    let Ok(l) = lib().read() else { return "null".into() };
+    match match_share(&l, q) {
+        Some((t, how)) => serde_json::json!({
+            "path": format!("/t/{}.{}?s=1", t.id, t.ext),
+            "art": format!("/a/{}?s=1", t.id),
+            "title": t.title,
+            "artist": t.artist,
+            "album": t.album,
+            "duration": t.duration,
+            "by": if how == Match::Path { "path" } else { "tags" },
+        })
+        .to_string(),
+        None => "null".into(),
+    }
+}
+
+fn query_of(path: &str) -> ShareQuery {
+    let mut q = ShareQuery::default();
+    for pair in path.split_once('?').map(|(_, q)| q).unwrap_or("").split('&') {
+        let Some((k, v)) = pair.split_once('=') else { continue };
+        let v = crate::m3u::percent_decode(v);
+        match k {
+            "u" => q.uri = v,
+            "title" => q.title = v,
+            "artist" => q.artist = v,
+            "album" => q.album = v,
+            "d" => q.duration = v.parse().unwrap_or(0.0),
+            _ => {}
+        }
+    }
+    q
+}
+
+fn json_reply(stream: &mut TcpStream, body: &str, head_only: bool) -> std::io::Result<()> {
+    write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len())?;
+    if !head_only {
+        stream.write_all(body.as_bytes())?;
+    }
+    Ok(())
+}
+
 // ---------- the little web server ----------
 
 fn serve(mut stream: TcpStream) -> std::io::Result<()> {
@@ -590,6 +792,18 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("");
     let head_only = method == "HEAD";
+    // Questions from the phone apps (see `sources::computer`): is this Roomtone, and which of its
+    // songs is this share address? Only what the folders hold is ever named.
+    if (path == "/hello" || path.starts_with("/share?")) && !sharing() {
+        return sharing_off(&mut stream);
+    }
+    if path == "/hello" {
+        let songs = lib().read().map(|l| l.tracks.len()).unwrap_or(0);
+        return json_reply(&mut stream, &serde_json::json!({"roomtone": "library", "songs": songs}).to_string(), head_only);
+    }
+    if path.starts_with("/share?") {
+        return json_reply(&mut stream, &share_answer(&query_of(path)), head_only);
+    }
     let (kind, rest) = match path.get(1..3) {
         Some("t/") => ("t", &path[3..]),
         Some("a/") => ("a", &path[3..]),
@@ -597,6 +811,10 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         _ => return not_found(&mut stream),
     };
     let id = rest.split('.').next().unwrap_or("").split('?').next().unwrap_or("");
+    // A phone asks with `?s=1`; only while sharing is on.
+    if path.contains("?s=1") && !sharing() {
+        return sharing_off(&mut stream);
+    }
     let track = lib().read().ok().and_then(|l| l.by_id.get(id).map(|i| l.tracks[*i].clone()));
     let Some(track) = track else { return not_found(&mut stream) };
     if kind == "a" {
@@ -736,6 +954,44 @@ mod tests {
         assert_eq!(body.len(), 100);
         assert_eq!(&body[..4], b"RIFF");
         assert!(super::search("test").iter().any(|i| i.title == "Test Song"));
+
+        // A phone asks this server which song a network-share address is (see `sources::computer`).
+        let port = base.rsplit(':').next().unwrap();
+        // Off until switched on: nothing a phone asks is answered, but speakers still fetch songs.
+        super::set_sharing(false);
+        assert!(!super::sharing(), "off by default");
+        let status = |u: &str| match ureq::get(u).call() {
+            Ok(r) => r.status(),
+            Err(ureq::Error::Status(c, _)) => c,
+            Err(e) => panic!("{e}"),
+        };
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/hello")), 403);
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/share?u=x-file-cifs%3A%2F%2Fh%2FS%2Fa%2Fb.wav")), 403);
+        assert_eq!(status(&songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}"))), 200, "a speaker's address works with sharing off");
+        assert_eq!(status(&format!("{}?s=1", songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}")))), 403, "a phone's address does not");
+        super::set_sharing(true);
+        let hello: serde_json::Value = ureq::get(&format!("http://127.0.0.1:{port}/hello")).call().unwrap().into_json().unwrap();
+        assert_eq!(hello["roomtone"], "library");
+        let ask = |u: &str| -> serde_json::Value {
+            ureq::get(&format!("http://127.0.0.1:{port}/share?u={}", crate::m3u::percent_decode("") + &u.replace(' ', "%20"))).call().unwrap().into_json().unwrap()
+        };
+        let hit = ask("x-file-cifs://mac.local/Shared/Test%20Artist/Test%20Song.wav");
+        assert_eq!(hit["by"], "path", "{hit}");
+        assert!(hit["path"].as_str().unwrap().starts_with("/t/"));
+        assert!(ask("x-file-cifs://mac.local/Shared/Other%20Artist/Test%20Song.wav").is_null(), "another folder is another song");
+        assert!(ask("https://example.com/Test%20Artist/Test%20Song.wav").is_null(), "only share addresses are looked up");
+        let found = crate::sources::computer::resolve(
+            &crate::model::Item { title: "Test Song".into(), uri: "x-file-cifs://mac.local/Shared/Test%20Artist/Test%20Song.wav".into(), ..Default::default() },
+            &format!("127.0.0.1:{port}"),
+        )
+        .unwrap();
+        assert!(found.url.starts_with(&format!("http://127.0.0.1:{port}/t/")), "{}", found.url);
+        assert_eq!(crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap(), 1);
+        assert_eq!(status(&format!("http://127.0.0.1:{port}{}", hit["path"].as_str().unwrap())), 200, "the phone's address plays while sharing is on");
+        super::set_sharing(false);
+        let off = crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap_err();
+        assert!(off.contains("Sharing is off"), "{off}");
+        super::set_sharing(true);
 
         // A song dropped on the window from outside the music folders: playable, and kept across a rescan.
         let away = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-dropped");
@@ -903,5 +1159,81 @@ mod relay_addresses {
         } else {
             assert_eq!(relayed, url, "without a running server the address is left alone");
         }
+    }
+}
+
+#[cfg(test)]
+mod share_matching {
+    use super::*;
+
+    fn track(path: &str, title: &str, artist: &str, album: &str, duration: f32) -> Track {
+        Track {
+            id: title.into(),
+            path: PathBuf::from(path),
+            title: title.into(),
+            artist: artist.into(),
+            album: album.into(),
+            genre: String::new(),
+            track_no: 1,
+            year: 0,
+            duration,
+            ext: "mp3".into(),
+        }
+    }
+    fn lib_of(tracks: Vec<Track>) -> Library {
+        Library { by_id: tracks.iter().enumerate().map(|(i, t)| (t.id.clone(), i)).collect(), tracks, roots: vec![] }
+    }
+    fn q(uri: &str) -> ShareQuery {
+        ShareQuery { uri: uri.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn share_paths_are_split_and_decoded() {
+        assert_eq!(share_segments("x-file-cifs://mac.local/Music/Wolf%20Alice/My%20Love/01%20Bros.mp3").unwrap(), ["Music", "Wolf Alice", "My Love", "01 Bros.mp3"]);
+        assert!(share_segments("http://x/y").is_none());
+        assert!(share_segments("x-file-cifs://host").is_none());
+    }
+
+    #[test]
+    fn a_share_path_finds_the_file_whatever_the_share_root_is() {
+        let l = lib_of(vec![
+            track("/Users/me/Music/Wolf Alice/My Love/01 Bros.mp3", "Bros", "Wolf Alice", "My Love", 200.0),
+            track("/Users/me/Music/Other/My Love/02 Bros.mp3", "Bros", "Other", "My Love", 200.0),
+        ]);
+        // The share is the Music folder itself, or the home folder above it, or the album folder below.
+        for uri in [
+            "x-file-cifs://m/Music/Wolf%20Alice/My%20Love/01%20Bros.mp3",
+            "x-file-cifs://m/me/Music/Wolf%20Alice/My%20Love/01%20Bros.mp3",
+            "x-file-cifs://m/Album/My%20Love/01%20Bros.mp3",
+        ] {
+            let (t, how) = match_share(&l, &q(uri)).unwrap_or_else(|| panic!("{uri}"));
+            assert_eq!((t.path.to_string_lossy().contains("Wolf Alice"), how), (true, Match::Path), "{uri}");
+        }
+        assert!(match_share(&l, &q("x-file-cifs://m/Music/wolf%20alice/my%20love/01%20bros.MP3")).is_some(), "shares ignore case");
+        assert!(match_share(&l, &q("x-file-cifs://m/Music/Wolf%20Alice/My%20Love/09%20Nope.mp3")).is_none());
+        assert!(match_share(&l, &q("x-file-cifs://m/Music/01%20Bros.mp3")).is_none(), "a bare file name is too little to go on");
+    }
+
+    #[test]
+    fn two_candidates_are_never_guessed_between() {
+        let l = lib_of(vec![track("/a/Music/X/Same/01.mp3", "One", "X", "Same", 100.0), track("/b/Music/X/Same/01.mp3", "One", "X", "Same", 100.0)]);
+        assert!(match_share(&l, &q("x-file-cifs://m/Music/X/Same/01.mp3")).is_none());
+        let l = lib_of(vec![track("/a/Music/X/Same/01.mp3", "One", "X", "Same", 100.0), track("/b/Music/X/Same/01.mp3", "Two", "X", "Same", 100.0)]);
+        let with_title = ShareQuery { uri: "x-file-cifs://m/Music/X/Same/01.mp3".into(), title: "Two".into(), ..Default::default() };
+        assert_eq!(match_share(&l, &with_title).unwrap().0.title, "Two", "the title tells equal paths apart");
+    }
+
+    #[test]
+    fn tags_are_the_fallback_and_must_agree_on_length() {
+        let l = lib_of(vec![track("/Music/x/y.mp3", "Bros", "Wolf Alice", "My Love", 200.0)]);
+        let ask =
+            |d: f32, album: &str| ShareQuery { uri: "x-file-cifs://m/Elsewhere/Q.mp3".into(), title: "bros".into(), artist: "WOLF ALICE".into(), album: album.into(), duration: d };
+        assert_eq!(match_share(&l, &ask(201.0, "")).unwrap().1, Match::Tags);
+        assert!(match_share(&l, &ask(240.0, "")).is_none(), "a different length is a different recording");
+        assert!(match_share(&l, &ask(200.0, "Another Album")).is_none());
+        assert!(
+            match_share(&l, &ShareQuery { uri: "x-file-cifs://m/Elsewhere/Q.mp3".into(), title: "Bros".into(), ..Default::default() }).is_none(),
+            "a title alone is not enough"
+        );
     }
 }
