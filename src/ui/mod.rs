@@ -144,6 +144,8 @@ pub struct App {
     connections_asked: bool,
     merged_source: usize,
     current_group: Option<String>,
+    /// This computer is the place to play (so speaker-only music is dimmed).
+    local_target: bool,
     /// Saved favorites this frame: (address, favorite id) on the speakers, and ids kept in the app.
     speaker_favs: Vec<(String, String)>,
     app_favs: std::collections::HashSet<String>,
@@ -321,6 +323,7 @@ impl App {
             connections_asked: false,
             merged_source: 0,
             current_group: None,
+            local_target: false,
             speaker_favs: vec![],
             app_favs: Default::default(),
             notes: vec![],
@@ -2573,6 +2576,7 @@ impl eframe::App for App {
             }
             self.subscribed = s.config.podcasts.iter().map(|p| p.feed.clone()).collect();
             self.current_group = s.selected_group.clone();
+            self.local_target = s.local_target();
             self.speaker_favs = match s.browse.get("FV:2") {
                 Some(Browse::Ready(v)) => v.iter().filter(|f| !f.uri.is_empty()).map(|f| (f.uri.clone(), f.id.clone())).collect(),
                 _ => vec![],

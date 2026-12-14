@@ -110,6 +110,17 @@ impl App {
         if !subtitle.is_empty() {
             ui.label(RichText::new(subtitle).size(14.0).color(TEXT_DIM()));
         }
+        // Playing on this computer reaches far fewer sources than the speakers do; say so up front.
+        if self.local_target && matches!(self.view, View::Home | View::Search | View::Favorites | View::Playlists | View::Library | View::Radio) {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(t!(
+                    "Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers."
+                ))
+                .size(12.5)
+                .color(ACCENT()),
+            );
+        }
         ui.add_space(14.0);
     }
 
@@ -377,6 +388,10 @@ impl App {
         let base = Rect::from_min_size(rect.min, vec2(size, size));
         focus_ring(ui, &resp, base, 14.0);
         let hovered = resp.hovered();
+        let dim = self.speaker_only(item);
+        if dim {
+            ui.set_opacity(0.45);
+        }
         let art_r = base.translate(vec2(0.0, if hovered { -3.0 } else { 0.0 }));
         if hovered {
             ui.painter().rect_filled(art_r.translate(vec2(0.0, 6.0)).shrink(6.0), 14.0, Color32::from_black_alpha(90));
@@ -392,7 +407,11 @@ impl App {
             paint_icon(ui.painter(), Rect::from_center_size(play_c + vec2(1.0, 0.0), vec2(18.0, 18.0)), Icon::Play, Color32::BLACK);
         }
         paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 8.0), &item.title, 14.0, TEXT(), size - 4.0);
-        paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 27.0), &item_subtitle(item), 12.0, TEXT_DIM(), size - 4.0);
+        let subtitle = if dim { t!("Plays on Sonos speakers only").to_string() } else { item_subtitle(item) };
+        paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 27.0), &subtitle, 12.0, TEXT_DIM(), size - 4.0);
+        if dim {
+            ui.set_opacity(1.0);
+        }
         if play.clicked() {
             self.play(gid, item, PlayHow::Now);
         } else if resp.clicked() {
@@ -426,6 +445,11 @@ impl App {
         });
     }
 
+    /// While This computer is the place to play: is this something only a speaker can play?
+    fn speaker_only(&self, item: &Item) -> bool {
+        self.local_target && if item.is_container { item.id.starts_with("SVC:") || item.id.starts_with("FVSVC:") } else { crate::sources::local_address(item).is_err() }
+    }
+
     fn play(&mut self, gid: Option<&str>, item: &Item, how: PlayHow) {
         if let Some(g) = gid {
             self.send(Cmd::PlayItem(g.to_string(), item.clone(), how));
@@ -445,6 +469,10 @@ impl App {
         if hovered {
             ui.painter().rect_filled(rect, 12.0, SURFACE());
         }
+        let dim = self.speaker_only(item);
+        if dim {
+            ui.set_opacity(0.45);
+        }
         let mut x = rect.min.x + 10.0;
         if let Some(n) = number {
             ui.painter().text(pos2(x + 10.0, rect.center().y), egui::Align2::CENTER_CENTER, n.to_string(), egui::FontId::proportional(13.0), TEXT_FAINT());
@@ -462,7 +490,11 @@ impl App {
         if (self.view == View::Search && self.stack.is_empty() || in_merged) && !item.source.is_empty() {
             sx += source_badge(ui, pos2(x, rect.min.y + 32.0), crate::sources::source_label(&item.source)) + 8.0;
         }
-        paint_text(ui, pos2(sx, rect.min.y + 32.0), &item_subtitle(item), 12.5, TEXT_DIM(), tw - (sx - x));
+        let subtitle = if dim { t!("Plays on Sonos speakers only").to_string() } else { item_subtitle(item) };
+        paint_text(ui, pos2(sx, rect.min.y + 32.0), &subtitle, 12.5, TEXT_DIM(), tw - (sx - x));
+        if dim {
+            ui.set_opacity(1.0);
+        }
         if hovered {
             if dots.hovered() {
                 ui.painter().circle_filled(dots_r.center(), 15.0, SURFACE_HOVER());
@@ -4026,7 +4058,7 @@ impl App {
                     ui.label(RichText::new(t!("Add This computer as a place to play")).color(TEXT()));
                     ui.label(
                         RichText::new(t!(
-                            "With this on, a This computer room appears with your speakers. Pick it and radio stations, podcasts, Internet Archive items and the songs in your library play through this computer's own speakers or headphones, using this computer's volume. Streaming services such as Spotify keep playing on Sonos speakers only. Radio and podcast addresses are tried over a secure connection first. Nothing is sent anywhere new. This is experimental and may change."
+                            "Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change."
                         ))
                         .size(12.0)
                         .color(TEXT_DIM()),
