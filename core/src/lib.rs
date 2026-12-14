@@ -15,6 +15,7 @@ pub mod history;
 pub mod known;
 pub mod layout;
 pub mod limits;
+pub mod local_play;
 pub mod lyrics;
 pub mod m3u;
 pub mod mcp;

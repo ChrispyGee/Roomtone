@@ -37,8 +37,8 @@ extern crate roomtone_core;
 use roomtone_core::test_support;
 #[allow(unused_imports)]
 use roomtone_core::{
-    backend, backup, config, csv, demo, diagnose, frame, help, history, i18n, known, layout, limits, lyrics, m3u, mcp, model, net, pls_xspf, quality, s2, scene, sources, status,
-    stream_probe, update, version, years,
+    backend, backup, config, csv, demo, diagnose, frame, help, history, i18n, known, layout, limits, local_play, lyrics, m3u, mcp, model, net, pls_xspf, quality, s2, scene,
+    sources, status, stream_probe, update, version, years,
 };
 #[allow(unused_imports)]
 pub(crate) use roomtone_core::{n_, t, tn};
@@ -46,6 +46,8 @@ pub(crate) use roomtone_core::{n_, t, tn};
 mod brand;
 mod cli;
 mod crash;
+#[cfg(feature = "local-audio")]
+mod local_audio;
 #[cfg(target_os = "macos")]
 mod macos_about;
 #[cfg(target_os = "macos")]
@@ -373,6 +375,8 @@ fn mcp_settings(edits: &[String], port: Option<u16>, info: bool) -> i32 {
 /// No window: find the speakers, keep them polled and serve the assistant link.
 fn run_headless(demo: bool, stdio: bool) {
     let b = backend::Backend::start(backend::Waker::none(), demo);
+    #[cfg(feature = "local-audio")]
+    local_audio::install(&b, &backend::Waker::none());
     let link = mcp::Mcp::new(b.clone());
     // Settings changed in the app's window (another process) apply here too.
     {

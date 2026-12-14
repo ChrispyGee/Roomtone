@@ -84,7 +84,7 @@ cargo build --release          # the program is target/release/roomtone (roomton
 ```
 
 On Linux, install the desktop development packages first, for example on Debian or Ubuntu:
-`sudo apt install libxkbcommon-dev libgtk-3-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev`.
+`sudo apt install libxkbcommon-dev libgtk-3-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev libasound2-dev`.
 
 On macOS, allow Local Network access when asked (System Settings › Privacy & Security › Local Network), or no speakers will appear.
 

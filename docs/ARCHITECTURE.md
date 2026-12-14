@@ -53,6 +53,7 @@ The code is a Cargo workspace of two crates. **`core/` (`roomtone-core`)** holds
 | `s2.rs` | Reading what a speaker says about itself, and judging whether it could move to S2 |
 | `diagnose.rs`, `status.rs` | *Can't find your speakers?* (checks, advice, redacted report) and wired/wireless from a speaker's network counters |
 | `stream_probe.rs` | The experimental stream look-up: a playing stream's address and its bitrate from the reply headers (off by default) |
+| `local_play.rs` | The experimental *This computer* room: a one-room system kept in `AppState::local` (outside `households`, so nothing polls it), the commands for it (`run`, called from the worker before the speaker code), the https-first address rule, and the `Output` trait a program implements to make sound. The desktop's implementation is `src/local_audio.rs` (`rodio`/`symphonia`, ICY titles, read-ahead) |
 | `quality.rs` | Sound-quality labels read from what the speaker reports for the playing track |
 | `crash.rs` | The local crash log: a panic hook that writes `crash.log` (addresses and the home folder blanked out); nothing is sent |
 | `known.rs` | `speakers.json`: speakers from last time, for an instant start; forgets systems unseen for 30 days |

@@ -110,6 +110,17 @@ impl App {
         if !subtitle.is_empty() {
             ui.label(RichText::new(subtitle).size(14.0).color(TEXT_DIM()));
         }
+        // Playing on this computer reaches far fewer sources than the speakers do; say so up front.
+        if self.local_target && matches!(self.view, View::Home | View::Search | View::Favorites | View::Playlists | View::Library | View::Radio) {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(t!(
+                    "Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers."
+                ))
+                .size(12.5)
+                .color(ACCENT()),
+            );
+        }
         ui.add_space(14.0);
     }
 
@@ -377,6 +388,10 @@ impl App {
         let base = Rect::from_min_size(rect.min, vec2(size, size));
         focus_ring(ui, &resp, base, 14.0);
         let hovered = resp.hovered();
+        let dim = self.speaker_only(item);
+        if dim {
+            ui.set_opacity(0.45);
+        }
         let art_r = base.translate(vec2(0.0, if hovered { -3.0 } else { 0.0 }));
         if hovered {
             ui.painter().rect_filled(art_r.translate(vec2(0.0, 6.0)).shrink(6.0), 14.0, Color32::from_black_alpha(90));
@@ -392,7 +407,11 @@ impl App {
             paint_icon(ui.painter(), Rect::from_center_size(play_c + vec2(1.0, 0.0), vec2(18.0, 18.0)), Icon::Play, Color32::BLACK);
         }
         paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 8.0), &item.title, 14.0, TEXT(), size - 4.0);
-        paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 27.0), &item_subtitle(item), 12.0, TEXT_DIM(), size - 4.0);
+        let subtitle = if dim { t!("Plays on Sonos speakers only").to_string() } else { item_subtitle(item) };
+        paint_text(ui, pos2(rect.min.x + 2.0, base.max.y + 27.0), &subtitle, 12.0, TEXT_DIM(), size - 4.0);
+        if dim {
+            ui.set_opacity(1.0);
+        }
         if play.clicked() {
             self.play(gid, item, PlayHow::Now);
         } else if resp.clicked() {
@@ -426,6 +445,11 @@ impl App {
         });
     }
 
+    /// While This computer is the place to play: is this something only a speaker can play?
+    fn speaker_only(&self, item: &Item) -> bool {
+        self.local_target && if item.is_container { item.id.starts_with("SVC:") || item.id.starts_with("FVSVC:") } else { crate::sources::local_address(item).is_err() }
+    }
+
     fn play(&mut self, gid: Option<&str>, item: &Item, how: PlayHow) {
         if let Some(g) = gid {
             self.send(Cmd::PlayItem(g.to_string(), item.clone(), how));
@@ -445,6 +469,10 @@ impl App {
         if hovered {
             ui.painter().rect_filled(rect, 12.0, SURFACE());
         }
+        let dim = self.speaker_only(item);
+        if dim {
+            ui.set_opacity(0.45);
+        }
         let mut x = rect.min.x + 10.0;
         if let Some(n) = number {
             ui.painter().text(pos2(x + 10.0, rect.center().y), egui::Align2::CENTER_CENTER, n.to_string(), egui::FontId::proportional(13.0), TEXT_FAINT());
@@ -462,7 +490,11 @@ impl App {
         if (self.view == View::Search && self.stack.is_empty() || in_merged) && !item.source.is_empty() {
             sx += source_badge(ui, pos2(x, rect.min.y + 32.0), crate::sources::source_label(&item.source)) + 8.0;
         }
-        paint_text(ui, pos2(sx, rect.min.y + 32.0), &item_subtitle(item), 12.5, TEXT_DIM(), tw - (sx - x));
+        let subtitle = if dim { t!("Plays on Sonos speakers only").to_string() } else { item_subtitle(item) };
+        paint_text(ui, pos2(sx, rect.min.y + 32.0), &subtitle, 12.5, TEXT_DIM(), tw - (sx - x));
+        if dim {
+            ui.set_opacity(1.0);
+        }
         if hovered {
             if dots.hovered() {
                 ui.painter().circle_filled(dots_r.center(), 15.0, SURFACE_HOVER());
@@ -760,6 +792,16 @@ impl App {
 
     fn service_cards(&mut self, ui: &mut Ui, s: &AppState) {
         section_title(ui, t!("Streaming services"));
+        let local = s.local_target();
+        if local {
+            ui.label(RichText::new(t!("Plays on Sonos speakers only")).size(12.5).color(TEXT_DIM()));
+            ui.label(
+                RichText::new(t!("This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service."))
+                    .size(12.0)
+                    .color(TEXT_FAINT()),
+            );
+            ui.add_space(8.0);
+        }
         // Services that only play what's saved in Favorites get a card for those favorites.
         let favs: Vec<Item> = match self.browse(s, "FV:2") {
             Some(Browse::Ready(v)) => v.clone(),
@@ -801,7 +843,9 @@ impl App {
             .iter()
             .filter(|a| !s.config.service_hidden(a.sid) && s.service_state(a.sid) != crate::sources::ServiceState::NotOffered)
             .map(|a| {
-                let sub = if s.service_state(a.sid) == crate::sources::ServiceState::ElsewhereOnly {
+                let sub = if local {
+                    t!("Plays on Sonos speakers only").to_string()
+                } else if s.service_state(a.sid) == crate::sources::ServiceState::ElsewhereOnly {
                     t!("Signed in on your other system").to_string()
                 } else {
                     t!("Browse playlists, albums, artists and more").to_string()
@@ -2737,6 +2781,10 @@ impl App {
                 self.look_up_years_card(ui, s);
                 ui.add_space(14.0);
                 self.probe_streams_card(ui, s);
+                if s.local_available && crate::local_play::pro_unlocked() {
+                    ui.add_space(14.0);
+                    self.local_play_card(ui, s);
+                }
             }
             2 => self.services_tab(ui, s),
             3 => {
@@ -4020,6 +4068,39 @@ impl App {
         });
         if on != s.config.probe_streams {
             self.send(Cmd::SetProbeStreams(on));
+        }
+    }
+
+    /// The switch for playing on this computer's own speakers or headphones.
+    fn local_play_card(&mut self, ui: &mut Ui, s: &AppState) {
+        experimental_title(ui, t!("Play on this computer"));
+        // Picture checks (ROOMTONE_TEST_LOCAL): bring this card into view.
+        if std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            ui.scroll_to_rect(Rect::from_min_size(ui.cursor().min, vec2(1.0, 190.0)), Some(Align::BOTTOM));
+        }
+        let mut on = s.config.local_play;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.set_min_height(40.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
+                    ui.label(RichText::new(t!("Add This computer as a place to play")).color(TEXT()));
+                    ui.label(
+                        RichText::new(t!(
+                            "Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change."
+                        ))
+                        .size(12.0)
+                        .color(TEXT_DIM()),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    toggle(ui, &mut on, t!("Add This computer as a place to play"));
+                });
+            });
+        });
+        if on != s.config.local_play {
+            self.send(Cmd::SetLocalPlay(on));
         }
     }
 

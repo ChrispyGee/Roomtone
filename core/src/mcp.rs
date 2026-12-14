@@ -476,7 +476,8 @@ impl Mcp {
                 s.find_group(&gid).map(|(_, g)| g.coordinator.clone()).unwrap_or(gid)
             }
         };
-        let gid = s.households.iter().flat_map(|h| h.groups.iter()).find(|g| g.members.contains(&uuid)).map(|g| g.id.clone()).unwrap_or_else(|| uuid.clone());
+        let gid =
+            s.households.iter().chain(s.local.as_ref()).flat_map(|h| h.groups.iter()).find(|g| g.members.contains(&uuid)).map(|g| g.id.clone()).unwrap_or_else(|| uuid.clone());
         Ok((uuid, gid))
     }
 
@@ -730,7 +731,7 @@ impl Mcp {
                     Phase::Demo => "demo (made-up rooms; no speakers found)",
                     Phase::NothingFound => "no speakers found",
                 };
-                let systems: Vec<Value> = s
+                let mut systems: Vec<Value> = s
                     .households
                     .iter()
                     .enumerate()
@@ -748,6 +749,19 @@ impl Mcp {
                         })
                     })
                     .collect();
+                // This computer's own room (experimental, when switched on): plays through the computer's speakers.
+                if let Some(h) = &s.local {
+                    systems.push(json!({
+                        "system": "this computer",
+                        "id": h.id,
+                        "name": h.rooms.first().map(|r| r.name.clone()),
+                        "custom_name": false,
+                        "active_in_app": s.local_target(),
+                        "rooms": h.rooms.iter().map(|r| room_json(&s, r)).collect::<Vec<_>>(),
+                        "groups": h.groups.iter().map(|g| self.group_line(&s, h, g)).collect::<Vec<_>>(),
+                        "plays": "radio, podcasts, Internet Archive and library songs; not streaming services",
+                    }));
+                }
                 let saved: Vec<Value> = s
                     .config
                     .groups
@@ -1526,7 +1540,7 @@ fn self_name(s: &AppState, uuid: &str) -> String {
 /// A room by id or name: exact first, then a unique partial match.
 fn find_room(s: &AppState, q: &str) -> Result<String, String> {
     let ql = q.trim().to_lowercase();
-    let all: Vec<&Room> = s.households.iter().flat_map(|h| h.rooms.iter()).collect();
+    let all: Vec<&Room> = s.households.iter().chain(s.local.as_ref()).flat_map(|h| h.rooms.iter()).collect();
     if let Some(r) = all.iter().find(|r| r.uuid == q || r.name.to_lowercase() == ql) {
         return Ok(r.uuid.clone());
     }
@@ -2377,6 +2391,48 @@ mod unit {
     }
 
     #[test]
+    fn this_computer_is_a_room_assistants_can_play_to_when_switched_on() {
+        use crate::local_play::{Output, Status};
+        #[derive(Default)]
+        struct Heard(Mutex<Vec<String>>);
+        impl Output for Heard {
+            fn open(&self, url: &str, _: u8) -> Result<(), String> {
+                self.0.lock().unwrap().push(url.to_string());
+                Ok(())
+            }
+            fn pause(&self) {}
+            fn resume(&self) {}
+            fn stop(&self) {}
+            fn set_volume(&self, _: u8) {}
+            fn status(&self) -> Status {
+                Status::default()
+            }
+        }
+        let m = link();
+        assert!(!ok(&m, "get_status", json!({})).contains("this computer"), "off by default: nothing about it shows");
+        assert!(tool(&m, "play", json!({"room": "This computer", "name": "x"})).1);
+        let heard = Arc::new(Heard::default());
+        m.b.lock().config.local_play = true;
+        m.b.set_local_output(&crate::backend::Waker::none(), heard.clone());
+        let status = ok(&m, "get_status", json!({}));
+        assert!(status.contains("\"this computer\"") && status.contains("This computer"), "{status}");
+        // A station of the assistant's own listing, put in directly (adding one would write the shared test settings).
+        let r = "local-fm".to_string();
+        m.refs.lock().unwrap().insert(r.clone(), crate::sources::radio::station_item("Local FM", "http://stream.example.com/local.mp3", "", "", None, "radio"));
+        ok(&m, "play", json!({"room": "This computer", "ref": r}));
+        assert!(wait_for(5, || !heard.0.lock().unwrap().is_empty()), "nothing was opened");
+        assert_eq!(*heard.0.lock().unwrap(), vec!["https://stream.example.com/local.mp3"], "the secure address first, and it worked");
+        // A speaker-only favorite is refused in words and nothing more is opened.
+        let mut spot = crate::sources::radio::station_item("Spotify Song", "", "", "", None, "radio");
+        spot.id = "SVC:spot".into();
+        spot.uri = "x-sonos-spotify:abc".into();
+        let fr = "speaker-only".to_string();
+        m.refs.lock().unwrap().insert(fr.clone(), spot);
+        let (text, err) = tool(&m, "play", json!({"room": "This computer", "ref": fr}));
+        assert!(err && text.contains("Sonos"), "{text}");
+    }
+
+    #[test]
     fn a_ref_can_be_turned_into_an_address_for_an_app_that_plays_it_itself() {
         let m = link();
         let call = |name: &str, args: Value| rpc(&m, 1, "tools/call", json!({"name": name, "arguments": args}))["result"].clone();
@@ -2446,7 +2502,7 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = true;
         assert!(tool(&m, "install_update", json!({"room": "Kitchen"})).0.contains("confirm: true"));
         let updates = ok(&m, "check_for_updates", json!({}));
-        assert!(updates.contains("S2 system: version"));
+        assert!(updates.contains("S2 system: version"), "{updates}");
         assert!(updates.contains("S1 system: up to date"));
     }
 

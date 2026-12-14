@@ -31,6 +31,11 @@ winit = "0.30"
 if-addrs = "0.15.0"
 socket2 = { version = "0.6.5", features = ["all"] }
 sha2 = { version = "0.11", default-features = false }
+# Playing on this computer (the experimental "This computer" room). rodio sends sound to the
+# default output (through cpal) and decodes MP3, AAC, Ogg Vorbis, FLAC and WAV (through symphonia);
+# recording and dithering are left out. Licences: rodio, cpal and symphonia are MIT/Apache-2.0
+# (symphonia is MPL-2.0). Needs the ALSA development files to build on Linux.
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "mp4", "vorbis", "flac", "wav"], optional = true }
 
 # On Windows the window can also be drawn with DirectX (including its software drawing), for
 # computers whose OpenGL is too old, such as virtual machines and Remote Desktop.
@@ -38,7 +43,11 @@ sha2 = { version = "0.11", default-features = false }
 eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
 [features]
+default = ["local-audio"]
 wgpu = ["eframe/wgpu"]
+# Playing on this computer (see SPEC.md §3). Without it the program has no sound output of its own
+# and the "This computer" room is never offered.
+local-audio = ["dep:rodio"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

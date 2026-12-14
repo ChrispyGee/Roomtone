@@ -1080,6 +1080,29 @@ Name this system	Dai un nome a questo sistema
 Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.	Solo tu vedi questo nome, su questo dispositivo. Sugli altoparlanti non cambia nulla. Lascia vuoto per tornare a S1 o S2.
 Rename this system…	Rinomina questo sistema…
 That system isn't here any more.	Quel sistema non c'è più.
+Add This computer as a place to play	Aggiungi Questo computer come luogo di riproduzione
+Couldn't play “{title}” on this computer: {error}	Impossibile riprodurre «{title}» su questo computer: {error}
+Music can't be moved to or from this computer yet.	La musica non si può ancora spostare su questo computer o da questo computer.
+Nothing to play.	Niente da riprodurre.
+Pick something to play on this computer first.	Scegli prima qualcosa da riprodurre su questo computer.
+Play on this computer	Riproduci su questo computer
+Playing on this computer is switched off. Turn it on in Settings.	La riproduzione su questo computer è disattivata. Attivala nelle Impostazioni.
+Plays on Sonos speakers only	Si riproduce solo su altoparlanti Sonos
+This computer's speakers	Altoparlanti di questo computer
+That is the first one in the list.	È il primo della lista.
+That song isn't in the list any more.	Quel brano non è più nella lista.
+That was the last one in the list.	Era l'ultimo della lista.
+The station stopped sending sound. Press play to join it again.	La stazione ha smesso di inviare audio. Premi riproduci per riconnetterti.
+There is no sleep timer for this computer yet.	Per questo computer non c'è ancora un timer di spegnimento.
+This computer can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Questo computer non può farlo. Riproduce radio, podcast, Internet Archive e i brani della tua libreria.
+This computer can't play sound right now.	Questo computer non può riprodurre audio in questo momento.
+This computer can't skip around inside a song or episode yet.	Questo computer non può ancora spostarsi all'interno di un brano o di un episodio.
+This computer plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Questo computer riproduce una cosa dopo l'altra, in ordine. Casuale e ripeti sono per le stanze Sonos.
+This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.	Questo computer riproduce radio, podcast, Internet Archive e i brani della tua libreria. Scegli un altoparlante per riprodurre un servizio di streaming.
+{n} of these can only play on Sonos speakers and were left out.	{n} di questi si riproducono solo su altoparlanti Sonos e sono stati esclusi.
+“{title}” uses a kind of stream (HLS) that this computer can't play yet. Try another station.	«{title}» usa un tipo di flusso (HLS) che questo computer non sa ancora riprodurre. Prova un'altra stazione.
+Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change.	Riproduce radio, podcast, Internet Archive e i brani del tuo computer. I servizi musicali come Spotify suonano solo sui tuoi altoparlanti Sonos. Usa il volume proprio di questo computer, e gli indirizzi radio vengono provati prima con una connessione sicura. È sperimentale e potrebbe cambiare.
+Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers.	Riproduzione su questo computer: qui si possono riprodurre solo radio, podcast, Internet Archive e i brani del tuo computer. Tutto il resto suona sui tuoi altoparlanti Sonos.
 Hide room volumes	Nascondi i volumi delle stanze
 Show room volumes	Mostra i volumi delle stanze
 Phone	Telefono
