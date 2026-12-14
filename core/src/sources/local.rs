@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{OnceLock, RwLock};
 use std::thread;
 use std::time::Duration;
@@ -562,6 +562,80 @@ fn search_in(l: &Library, term: &str) -> Vec<Item> {
     out
 }
 
+// ---------- sharing with the phone apps ----------
+
+static SHARING: AtomicBool = AtomicBool::new(false);
+
+/// The DNS-SD service type phones look for. Only the port, a short name and a version are
+/// advertised: no file names, no counts.
+pub const SERVICE_TYPE: &str = "_roomtone._tcp.local.";
+
+/// Is this computer sharing its music folders with the phone apps? (The setting; off until switched on.)
+pub fn sharing() -> bool {
+    SHARING.load(Ordering::SeqCst)
+}
+
+/// Switch sharing with the phone apps on or off. Off: the questions a phone asks (`/hello`,
+/// `/share`, and songs or pictures fetched with `?s=1`) are refused and the computer stops
+/// advertising itself. On: it advertises (when the music server is running). Speakers are never
+/// affected: they fetch songs without `?s=1`.
+pub fn set_sharing(on: bool) {
+    SHARING.store(on, Ordering::SeqCst);
+    advertise(on);
+}
+
+/// A short, plain name for this computer, as the phone shows it.
+#[allow(dead_code)]
+fn computer_name() -> String {
+    let raw =
+        std::env::var("COMPUTERNAME").ok().or_else(|| std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok())).unwrap_or_default();
+    let name: String = raw.trim().trim_end_matches(".local").chars().filter(|c| !c.is_control()).take(40).collect();
+    if name.is_empty() {
+        "Computer".into()
+    } else {
+        name
+    }
+}
+
+#[cfg(all(feature = "advertise", not(test)))]
+fn advertiser() -> &'static std::sync::Mutex<Option<(mdns_sd::ServiceDaemon, String)>> {
+    static A: OnceLock<std::sync::Mutex<Option<(mdns_sd::ServiceDaemon, String)>>> = OnceLock::new();
+    A.get_or_init(Default::default)
+}
+
+#[cfg(all(feature = "advertise", not(test)))]
+fn advertise(on: bool) {
+    use mdns_sd::{ServiceDaemon, ServiceInfo};
+    let Ok(mut slot) = advertiser().lock() else { return };
+    if let Some((daemon, full)) = slot.take() {
+        let _ = daemon.unregister(&full);
+        let _ = daemon.shutdown();
+    }
+    let Some(port) = port().get().copied().filter(|_| on) else { return };
+    let name = computer_name();
+    let host: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let props = [("v", "1"), ("name", name.as_str())];
+    let Ok(info) = ServiceInfo::new(SERVICE_TYPE, &name, &format!("{host}.local."), lan_ip(), port, &props[..]) else { return };
+    let info = info.enable_addr_auto();
+    let full = info.get_fullname().to_string();
+    if let Ok(daemon) = ServiceDaemon::new() {
+        if daemon.register(info).is_ok() {
+            *slot = Some((daemon, full));
+        } else {
+            let _ = daemon.shutdown();
+        }
+    }
+}
+
+#[cfg(any(not(feature = "advertise"), test))]
+fn advertise(_on: bool) {}
+
+/// The plain "sharing is off" answer.
+fn sharing_off(stream: &mut TcpStream) -> std::io::Result<()> {
+    let body = r#"{"sharing":"off"}"#;
+    write!(stream, "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+}
+
 // ---------- songs on a network share ----------
 
 /// The folders of a `x-file-cifs://<host>/<share>/<folder>/<file>` address, percent-decoded, with the
@@ -647,8 +721,8 @@ fn share_answer(q: &ShareQuery) -> String {
     let Ok(l) = lib().read() else { return "null".into() };
     match match_share(&l, q) {
         Some((t, how)) => serde_json::json!({
-            "path": format!("/t/{}.{}", t.id, t.ext),
-            "art": format!("/a/{}", t.id),
+            "path": format!("/t/{}.{}?s=1", t.id, t.ext),
+            "art": format!("/a/{}?s=1", t.id),
             "title": t.title,
             "artist": t.artist,
             "album": t.album,
@@ -720,6 +794,9 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     let head_only = method == "HEAD";
     // Questions from the phone apps (see `sources::computer`): is this Roomtone, and which of its
     // songs is this share address? Only what the folders hold is ever named.
+    if (path == "/hello" || path.starts_with("/share?")) && !sharing() {
+        return sharing_off(&mut stream);
+    }
     if path == "/hello" {
         let songs = lib().read().map(|l| l.tracks.len()).unwrap_or(0);
         return json_reply(&mut stream, &serde_json::json!({"roomtone": "library", "songs": songs}).to_string(), head_only);
@@ -734,6 +811,10 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         _ => return not_found(&mut stream),
     };
     let id = rest.split('.').next().unwrap_or("").split('?').next().unwrap_or("");
+    // A phone asks with `?s=1`; only while sharing is on.
+    if path.contains("?s=1") && !sharing() {
+        return sharing_off(&mut stream);
+    }
     let track = lib().read().ok().and_then(|l| l.by_id.get(id).map(|i| l.tracks[*i].clone()));
     let Some(track) = track else { return not_found(&mut stream) };
     if kind == "a" {
@@ -876,6 +957,19 @@ mod tests {
 
         // A phone asks this server which song a network-share address is (see `sources::computer`).
         let port = base.rsplit(':').next().unwrap();
+        // Off until switched on: nothing a phone asks is answered, but speakers still fetch songs.
+        super::set_sharing(false);
+        assert!(!super::sharing(), "off by default");
+        let status = |u: &str| match ureq::get(u).call() {
+            Ok(r) => r.status(),
+            Err(ureq::Error::Status(c, _)) => c,
+            Err(e) => panic!("{e}"),
+        };
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/hello")), 403);
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/share?u=x-file-cifs%3A%2F%2Fh%2FS%2Fa%2Fb.wav")), 403);
+        assert_eq!(status(&songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}"))), 200, "a speaker's address works with sharing off");
+        assert_eq!(status(&format!("{}?s=1", songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}")))), 403, "a phone's address does not");
+        super::set_sharing(true);
         let hello: serde_json::Value = ureq::get(&format!("http://127.0.0.1:{port}/hello")).call().unwrap().into_json().unwrap();
         assert_eq!(hello["roomtone"], "library");
         let ask = |u: &str| -> serde_json::Value {
@@ -893,6 +987,11 @@ mod tests {
         .unwrap();
         assert!(found.url.starts_with(&format!("http://127.0.0.1:{port}/t/")), "{}", found.url);
         assert_eq!(crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap(), 1);
+        assert_eq!(status(&format!("http://127.0.0.1:{port}{}", hit["path"].as_str().unwrap())), 200, "the phone's address plays while sharing is on");
+        super::set_sharing(false);
+        let off = crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap_err();
+        assert!(off.contains("Sharing is off"), "{off}");
+        super::set_sharing(true);
 
         // A song dropped on the window from outside the music folders: playable, and kept across a rescan.
         let away = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-dropped");

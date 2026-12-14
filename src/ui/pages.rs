@@ -2722,6 +2722,8 @@ impl App {
             1 => {
                 self.volume_step_card(ui, s);
                 ui.add_space(14.0);
+                self.share_card(ui, s);
+                ui.add_space(14.0);
                 self.start_modes_card(ui, s);
                 ui.add_space(14.0);
                 self.volume_limits_card(ui, s);
@@ -3886,6 +3888,34 @@ impl App {
                 });
             });
         });
+    }
+
+    fn share_card(&mut self, ui: &mut Ui, s: &AppState) {
+        section_title(ui, t!("Phone"));
+        let mut on = s.config.share_music;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.set_min_height(40.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
+                    ui.label(RichText::new(t!("Share my music with Roomtone on my phone")).color(TEXT()));
+                    ui.label(
+                        RichText::new(t!(
+                            "Lets Roomtone on your phone play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask. Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default."
+                        ))
+                        .size(12.0)
+                        .color(TEXT_DIM()),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    toggle(ui, &mut on, t!("Share my music with Roomtone on my phone"));
+                });
+            });
+        });
+        if on != s.config.share_music {
+            self.send(Cmd::SetShareMusic(on));
+        }
     }
 
     fn lyrics_card(&mut self, ui: &mut Ui, s: &AppState) {

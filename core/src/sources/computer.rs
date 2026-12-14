@@ -2,8 +2,8 @@
 //!
 //! The speakers read a shared music folder over the network (`x-file-cifs://…`), which a phone
 //! can't open. If Roomtone runs on the computer that holds those files, its music server
-//! (`sources::local`) can hand them out instead. The phone is told the computer's address once
-//! (it is never found by searching the internet), asks that one computer which of its songs a share
+//! (`sources::local`) can hand them out instead. The phone is told which computer the person
+//! picked (found on the home network, or typed), asks that one computer which of its songs a share
 //! address is, and plays `http://<that computer>/t/<code>.<ext>`.
 //!
 //! Safe by construction: the address must be on the home network, no redirect is followed, the
@@ -55,7 +55,10 @@ fn agent() -> ureq::Agent {
 }
 
 fn get_json(url: &str) -> Result<serde_json::Value, String> {
-    let resp = agent().get(url).call().map_err(|_| "Roomtone isn't answering on that computer. Open Roomtone there and check the address.".to_string())?;
+    let resp = agent().get(url).call().map_err(|e| match e {
+        ureq::Error::Status(403, _) => "Sharing is off on that computer. In Roomtone there, turn on “Share my music with Roomtone on my phone”.".to_string(),
+        _ => "Roomtone isn't answering on that computer. Open Roomtone there and check the address.".to_string(),
+    })?;
     let mut body = String::new();
     std::io::Read::read_to_string(&mut std::io::Read::take(resp.into_reader(), 64 * 1024), &mut body).map_err(|_| "The computer sent something unreadable.".to_string())?;
     serde_json::from_str(&body).map_err(|_| "That isn't Roomtone's music server.".to_string())
@@ -92,6 +95,7 @@ fn encode(s: &str) -> String {
 
 /// A path of the music server and nothing else: `/t/<code>.<ext>` or `/a/<code>`.
 fn plain_path(p: &str, kind: &str) -> bool {
+    let p = p.strip_suffix("?s=1").unwrap_or(p);
     p.strip_prefix(kind).is_some_and(|r| !r.is_empty() && r.len() < 64 && r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.'))
 }
 
