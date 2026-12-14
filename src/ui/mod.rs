@@ -650,7 +650,7 @@ impl App {
                 if let Some(dir) = save_to.parent() {
                     let _ = std::fs::create_dir_all(dir);
                 }
-                let [w, h] = img.size;
+                let [w, h] = img.resolution();
                 match image::save_buffer(&save_to, img.as_raw(), w as u32, h as u32, image::ExtendedColorType::Rgba8) {
                     Ok(()) => eprintln!("Saved screenshot to {}", save_to.display()),
                     Err(e) => eprintln!("Couldn't save screenshot: {e}"),
