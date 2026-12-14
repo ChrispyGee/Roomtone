@@ -84,6 +84,14 @@ Each phase is a small pull request with its spec, changelog and device test plan
 4. **Android first.**
 5. **Test devices.** The office Google Home Mini can be used to try Cast and Bluetooth. No AirPlay receiver is named yet.
 
+## A much smaller set of music sources when playing locally
+
+Playing on the phone or computer reaches only a fraction of what the speakers can play. **Works locally:** radio stations the person added, podcasts, Internet Archive items, and songs from the computer's library. **Speaker-only:** Spotify and every other signed-in service, Sonos Radio and the radio directory, line-in (TV, turntable), the queue, saved Sonos playlists that hold service music, and network shares. This must be said plainly in the product, not left to be found out:
+
+- In the setting's own description ("Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers.").
+- On Music while the target is the phone or computer: a short line at the top, and speaker-only rows dimmed and marked *Plays on Sonos speakers only* (already built on Android).
+- In the store listing and the help text, so no one buys Pro expecting Spotify on the phone.
+
 ## Can our Spotify sign-in play Spotify on the phone?
 
 **Probably not as it stands, and the reason is the sign-in itself.** The sign-in used to browse a service is the one the speaker system uses for it (through Sonos's service interface). What it returns for Spotify is a reference that only a Sonos speaker can decode: the item's type is `audio/x-spotify` and the address is `x-sonos-spotify:…`, not a web address with audio behind it. Our sign-in therefore can't be turned into sound on the phone, however it is presented.
