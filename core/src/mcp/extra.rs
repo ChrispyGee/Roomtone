@@ -40,6 +40,12 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             json!({"type": "object", "properties": {"backup": {"type": "string", "description": "The backup's text."}}, "required": ["backup"]}),
             true,
         ),
+        (
+            "resolve_address",
+            "For an app that plays music itself (a phone, say): the web address, title, artist, album, picture and length of a ref, when it is plain web audio (radio, podcast episode, Internet Archive file, a song served from this computer's library). Otherwise says why it can only play on Sonos speakers. Plays nothing and touches no speaker.",
+            json!({"type": "object", "properties": {"ref": reff}, "required": ["ref"]}),
+            false,
+        ),
         ("list_recent", "What was played recently from this app, with refs to play again.", json!({"type": "object", "properties": {}}), false),
         (
             "add_favorite",
@@ -475,6 +481,23 @@ impl Mcp {
                     }
                     _ => Err("The restore didn't finish".into()),
                 }
+            }
+            "resolve_address" => {
+                let item = self.item_by_ref(&str_arg("ref").ok_or("Give a ref from browse, search, list_favorites or list_recent.")?)?;
+                let mut found = crate::sources::local_address(&item)?;
+                if found.is_stream {
+                    found.url = crate::sources::radio::resolve_stream(&found.url);
+                }
+                set_structured(json!({
+                    "url": found.url,
+                    "title": found.title,
+                    "artist": found.artist,
+                    "album": found.album,
+                    "art": found.art,
+                    "duration": found.duration,
+                    "stream": found.is_stream,
+                }));
+                Ok(format!("{} — {}", found.title, found.url))
             }
             "list_recent" => {
                 let recent = self.b.lock().recent.clone();

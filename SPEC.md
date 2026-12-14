@@ -301,6 +301,7 @@ Tools that list things (`list_favorites`, `list_playlists`, `list_recent`, `sear
 | `group_rooms`, `ungroup_room`, `group_all`, `use_saved_group` | Grouping within one system |
 | `play_along`, `stop_play_along` | Play along across systems (§4.1) |
 | `rename_system` | Give a system a name of the person's own, or clear it (this device only; §4.1 System names). `get_status`, `get_update_status` and `get_health` give each system's `id` and `name`; `get_status` also its `custom_name` and a `hint` of rooms |
+| `resolve_address` | For an app that plays music itself (the phone apps' experimental *This phone*): the web address, title, artist, album, picture and length of a ref, when it is plain web audio (radio, podcast episode, Internet Archive file, a song served from the computer's library); otherwise says in words that it plays on Sonos speakers only. Read-only; touches no speaker |
 | `set_start_mode` | Shuffle, order or leave it when an album or playlist is started (§5) |
 | `move_item` | Rearrange Favorites or Playlists (order kept on this device; §5) |
 | `move_playback` | Move the music from a room to another room, in either system; the first room stops (§4.1) |
@@ -470,7 +471,7 @@ Quick checks that a change hasn't broken behaviour. Each needs no real speakers 
 
 1. `cargo test` passes: 103 unit tests, including that every phrase is translated and placeholders are kept.
 2. `roomtone --screenshot shots/x.png` saves a non-blank picture of the demo system within a few seconds.
-3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 77 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 80 with every switch on) and 24 when look-only.
+3. `roomtone --mcp --demo` with an `initialize` line, then `tools/list`, lists 78 tools when control is allowed (with speaker updates and saving files left off, as they are by default; 81 with every switch on) and 25 when look-only.
 4. With the link off, `tools/call` answers error −32001.
 5. Over HTTP, a request without the key gets 401, one with `Origin: https://example.com` gets 403, and `--mcp-off` closes the port within ~2 s.
 6. In the demo: `play_along` from "Living Room" to "Office", then `playback next` on Living Room, changes Office's track too.
