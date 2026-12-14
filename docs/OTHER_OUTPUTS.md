@@ -28,7 +28,7 @@ So "This phone" has a smaller catalogue than a Sonos room. The Music page must s
 
 | Place | How | What it can do | Work | Notes |
 | --- | --- | --- | --- | --- |
-| This phone's speaker or earpiece | The app's own player (Media3 on Android, AVPlayer on iPhone) | Play, pause, seek, volume (the phone's), lock-screen controls, background play | **Medium** | The Android media session already exists for the Sonos controls (§19 in the phone spec), so it grows rather than starts |
+| This phone's speaker or earpiece | The app's own player (Media3 on Android, AVPlayer on iPhone) | Play, pause, seek, volume (the phone's), lock-screen controls, background play | **Medium** | The Android media session already exists for the Sonos controls (§20 in the phone spec), so it grows rather than starts |
 | Bluetooth speaker or headphones | The system's output chooser; the app plays locally and the system routes it | As local play; the volume is the phone's own | **Almost nothing** once local play works | Roomtone doesn't discover or pair anything. It shows a button that opens the system chooser. Android and iOS differ in where that chooser is |
 | AirPlay, from iPhone and iPad | The system route picker, again through local play | As local play | **Almost nothing** on top of local play | Apple's picker lists the AirPlay receivers on the network. *Check first:* wording and logo use |
 | AirPlay, from Android or a computer | Roomtone would have to send the stream itself (the protocol is not openly published; libraries exist) | Play, volume, metadata | **Large** | *Check first:* licence and legal position of any library; encryption and pairing change between AirPlay versions. Needs a real receiver to test on |
