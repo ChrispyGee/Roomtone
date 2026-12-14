@@ -610,6 +610,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::MovePlayback(..)
         | Cmd::MoveItem(..)
         | Cmd::SetStartMode(..)
+        | Cmd::RenameSystem(..)
         | Cmd::Unlink(_)
         | Cmd::CheckUpdates(_)
         | Cmd::InstallUpdate(_)

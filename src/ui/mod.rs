@@ -73,6 +73,8 @@ pub struct App {
     timer_minutes: u32,
     timer_volume: u8,
     rename: Option<(String, String)>,
+    /// A system being named: its household id and the text so far.
+    rename_system: Option<(String, String)>,
     save_queue: Option<(String, String)>,
     manual_ip: String,
     seek_drag: Option<f32>,
@@ -258,6 +260,7 @@ impl App {
             timer_minutes: 10,
             timer_volume: 40,
             rename: None,
+            rename_system: None,
             save_queue: None,
             manual_ip: String::new(),
             seek_drag: None,
@@ -410,6 +413,16 @@ impl App {
         if self.frame == 30 {
             if let Ok(rooms) = std::env::var("ROOMTONE_TEST_GROUP") {
                 self.backend.send(Cmd::GroupRooms(rooms.split(',').map(String::from).collect()));
+            }
+        }
+        // Test hook: name the first system (ROOMTONE_TEST_NAME_SYSTEM=Kitchen), and open the naming window (ROOMTONE_TEST_NAME_DIALOG=1).
+        if self.frame == 30 {
+            let first = self.backend.lock().households.first().map(|h| h.id.clone());
+            if let (Some(id), Ok(name)) = (first.clone(), std::env::var("ROOMTONE_TEST_NAME_SYSTEM")) {
+                self.backend.send(Cmd::RenameSystem(id, name));
+            }
+            if let (Some(id), true) = (first, std::env::var_os("ROOMTONE_TEST_NAME_DIALOG").is_some()) {
+                self.rename_system = Some((id, String::new()));
             }
         }
         // Test hook: open the group editor for the selected room.
@@ -768,18 +781,24 @@ impl App {
         ui.add_space(18.0);
         ui.label(RichText::new(t!("SYSTEMS")).size(11.0).color(TEXT_FAINT()).strong());
         ui.add_space(4.0);
-        let mut counts: HashMap<System, usize> = HashMap::new();
+        let labels = s.system_labels();
         for (i, h) in s.households.iter().enumerate() {
-            let n = counts.entry(h.system).or_insert(0);
-            *n += 1;
-            let label = if *n > 1 { t!("{system} system {n}", system = h.system.label(), n = n) } else { t!("{system} system", system = h.system.label()) };
+            let label = labels[i].title.clone();
             let playing = h.groups.iter().filter(|g| g.now.transport == Transport::Playing).count();
-            let sub =
-                format!("{}{}", tn!(h.rooms.len(), "1 room", "{n} rooms"), if playing > 0 { format!(" · {}", tn!(playing, "1 playing", "{n} playing")) } else { String::new() });
-            if system_item(ui, &label, &sub, h.system, i == s.active).clicked() {
+            // Systems of one kind that share a default title are told apart by their rooms.
+            let rooms = if labels[i].hint.is_empty() { tn!(h.rooms.len(), "1 room", "{n} rooms").to_string() } else { labels[i].hint.clone() };
+            let sub = format!("{}{}", rooms, if playing > 0 { format!(" · {}", tn!(playing, "1 playing", "{n} playing")) } else { String::new() });
+            let item = system_item(ui, &label, &sub, h.system, i == s.active);
+            if item.clicked() {
                 self.pick_household = Some(i);
                 self.stack.clear();
             }
+            item.context_menu(|ui| {
+                if ui.button(t!("Rename this system…")).clicked() {
+                    self.rename_system = Some((h.id.clone(), if labels[i].custom { label.clone() } else { String::new() }));
+                    ui.close();
+                }
+            });
         }
 
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
@@ -1249,7 +1268,7 @@ impl App {
         let title = if g.now.is_empty() { t!("Nothing playing") } else { g.now.title.as_str() };
         paint_text(ui, pos2(tx, full.min.y + 6.0), title, 15.0, TEXT(), tw);
         paint_text(ui, pos2(tx, full.min.y + 27.0), &g.now.artist, 13.0, TEXT_DIM(), tw);
-        let room_line = format!("{}  ·  {}", h.group_name(g), h.system.label());
+        let room_line = format!("{}  ·  {}", h.group_name(g), s.system_label_of(&h.id).map(|l| l.short().to_string()).unwrap_or_default());
         paint_text(ui, pos2(tx, full.min.y + 47.0), &room_line, 11.5, ACCENT(), tw);
 
         // Centre: transport and progress.
@@ -1411,7 +1430,7 @@ impl App {
                             let taken = !on && s.linked_with(&og.id).is_some();
                             ui.horizontal(|ui| {
                                 ui.set_height(36.0);
-                                chip(ui, o.system.label(), system_tint(o.system));
+                                chip(ui, s.system_label_of(&o.id).as_ref().map_or(o.system.label(), |l| l.short()), system_tint(o.system));
                                 ui.add_space(4.0);
                                 ui.label(RichText::new(o.group_name(og)).color(if taken { TEXT_FAINT() } else { TEXT() }));
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1466,6 +1485,37 @@ impl App {
             }
             if keep {
                 self.alarm_editor = Some(alarm);
+            }
+        }
+
+        if let Some((hid, mut name)) = self.rename_system.take() {
+            let mut keep = true;
+            let modal = egui::Modal::new(egui::Id::unique("rename_system")).frame(modal_frame()).show(ctx, |ui| {
+                ui.set_width(380.0);
+                ui.label(RichText::new(t!("Name this system")).size(20.0).strong().color(TEXT()));
+                ui.add_space(6.0);
+                ui.label(RichText::new(t!("Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.")).color(TEXT_DIM()));
+                ui.add_space(8.0);
+                let edit = ui.add(egui::TextEdit::singleline(&mut name).char_limit(crate::model::SYSTEM_NAME_MAX).desired_width(f32::INFINITY).margin(vec2(10.0, 8.0)));
+                edit.request_focus();
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if pill(ui, None, t!("Save"), true).clicked() {
+                            self.out.push(Cmd::RenameSystem(hid.clone(), name.trim().to_string()));
+                            keep = false;
+                        }
+                        if pill(ui, None, t!("Cancel"), false).clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+            });
+            if modal.should_close() {
+                keep = false;
+            }
+            if keep {
+                self.rename_system = Some((hid, name));
             }
         }
 
@@ -1736,7 +1786,7 @@ impl App {
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 for (hi, h) in s.households.iter().enumerate() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t!("{system} system", system = h.system.label())).size(15.0).strong().color(TEXT()));
+                        ui.label(RichText::new(s.system_title(&h.id)).size(15.0).strong().color(TEXT()));
                         chip(ui, &tn!(h.rooms.len(), "1 room", "{n} rooms"), system_tint(h.system));
                     });
                     if s.phase != Phase::Demo {
@@ -2505,7 +2555,7 @@ impl eframe::App for App {
                 .filter_map(|g| {
                     let other = s.linked_with(&g.id)?;
                     let (oh, og) = s.find_group(other)?;
-                    Some((g.id.clone(), format!("{} · {}", oh.system.label(), oh.group_name(og))))
+                    Some((g.id.clone(), format!("{} · {}", s.system_label_of(&oh.id).map(|l| l.short().to_string()).unwrap_or_default(), oh.group_name(og))))
                 })
                 .collect();
             self.draw(root, &s);

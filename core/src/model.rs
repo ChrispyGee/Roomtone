@@ -1007,7 +1007,77 @@ impl Default for AppState {
     }
 }
 
+/// The longest a system's own name may be.
+pub const SYSTEM_NAME_MAX: usize = 40;
+
+/// A name typed for a system: trimmed, runs of spaces made one, cut to `SYSTEM_NAME_MAX` characters.
+pub fn clean_system_name(raw: &str) -> String {
+    raw.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(SYSTEM_NAME_MAX).collect::<String>().trim().to_string()
+}
+
+impl SystemLabel {
+    /// A short form for crowded places: the person's own name, or just "S1" / "S2".
+    pub fn short(&self) -> &str {
+        if self.custom {
+            &self.title
+        } else {
+            self.kind
+        }
+    }
+}
+
+/// How a system is shown: its name, and a line that helps tell it from the others.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemLabel {
+    /// The person's own name for it, or "S2 system" (and "S2 system 2", "S2 system 3" when several are the same kind).
+    pub title: String,
+    /// True when the person named it.
+    pub custom: bool,
+    /// The kind alone, "S1" or "S2".
+    pub kind: &'static str,
+    /// The rooms in it, when the title doesn't say them: a default title shared by several systems of one kind.
+    pub hint: String,
+}
+
 impl AppState {
+    /// The label of every system, in the order of `households`.
+    pub fn system_labels(&self) -> Vec<SystemLabel> {
+        let mut seen: HashMap<System, usize> = HashMap::new();
+        let totals: HashMap<System, usize> = self.households.iter().fold(HashMap::new(), |mut m, h| {
+            *m.entry(h.system).or_insert(0) += 1;
+            m
+        });
+        self.households
+            .iter()
+            .map(|h| {
+                let n = seen.entry(h.system).or_insert(0);
+                *n += 1;
+                let named = self.config.system_names.get(&h.id).map(|s| clean_system_name(s)).filter(|s| !s.is_empty());
+                let hint = if named.is_none() && totals[&h.system] > 1 { h.rooms.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ") } else { String::new() };
+                let custom = named.is_some();
+                let title = named.unwrap_or_else(|| {
+                    if *n > 1 {
+                        crate::t!("{system} system {n}", system = h.system.label(), n = *n).to_string()
+                    } else {
+                        crate::t!("{system} system", system = h.system.label()).to_string()
+                    }
+                });
+                SystemLabel { title, custom, kind: h.system.label(), hint }
+            })
+            .collect()
+    }
+
+    /// The label of one system by household id.
+    pub fn system_label_of(&self, household: &str) -> Option<SystemLabel> {
+        let i = self.households.iter().position(|h| h.id == household)?;
+        self.system_labels().into_iter().nth(i)
+    }
+
+    /// The title of one system by household id ("S2 system" when it has no name and no sibling of its kind).
+    pub fn system_title(&self, household: &str) -> String {
+        self.system_label_of(household).map(|l| l.title).unwrap_or_default()
+    }
+
     pub fn household(&self) -> Option<&Household> {
         self.households.get(self.active)
     }
@@ -1348,5 +1418,53 @@ mod sound_tests {
         assert!(model_is_soundbar("Beam") && model_is_soundbar("Arc") && model_is_soundbar("Playbar") && model_is_soundbar("Playbase"));
         assert!(!model_is_soundbar("Play:3") && !model_is_soundbar("One SL"));
         assert!(model_has_height("Arc") && model_has_height("Arc Ultra") && !model_has_height("Beam"));
+    }
+
+    fn home(id: &str, system: System, rooms: &[&str]) -> Household {
+        Household {
+            id: id.into(),
+            system,
+            rooms: rooms
+                .iter()
+                .map(|n| Room {
+                    uuid: format!("RINCON_{n}"),
+                    name: n.to_string(),
+                    ip: String::new(),
+                    model: "One".into(),
+                    version: String::new(),
+                    volume: 0,
+                    muted: false,
+                    settings: None,
+                    online: None,
+                    last_seen: None,
+                    problem: String::new(),
+                })
+                .collect(),
+            groups: vec![],
+        }
+    }
+
+    #[test]
+    fn system_names_default_hint_and_custom() {
+        let mut s =
+            AppState { households: vec![home("a", System::S2, &["Den"]), home("b", System::S2, &["Office"]), home("c", System::S1, &["Kitchen", "Hall"])], ..Default::default() };
+        let l = s.system_labels();
+        assert_eq!(l[0].title, "S2 system");
+        assert_eq!(l[1].title, "S2 system 2", "today's numbering stays");
+        assert_eq!(l[2].title, "S1 system");
+        assert_eq!((l[0].hint.as_str(), l[1].hint.as_str(), l[2].hint.as_str()), ("Den", "Office", ""), "only systems sharing a kind get the rooms as a hint");
+        assert_eq!(l[0].short(), "S2");
+
+        s.config.system_names.insert("b".into(), "  Garage   studio ".into());
+        let l = s.system_labels();
+        assert_eq!((l[1].title.as_str(), l[1].custom, l[1].hint.as_str()), ("Garage studio", true, ""));
+        assert_eq!(l[1].short(), "Garage studio");
+        assert_eq!(l[0].title, "S2 system", "the other keeps its label");
+        assert_eq!(s.system_title("b"), "Garage studio");
+        assert_eq!(s.system_title("gone"), "");
+
+        s.config.system_names.insert("a".into(), "   ".into());
+        assert!(!s.system_labels()[0].custom, "a blank name is no name");
+        assert_eq!(clean_system_name(&"x".repeat(100)).chars().count(), SYSTEM_NAME_MAX);
     }
 }

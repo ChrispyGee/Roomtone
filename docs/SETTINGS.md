@@ -218,6 +218,7 @@ Complete `config.json`, with every field at its default (the access key is made 
   "room_order": [],
   "item_order": {},
   "start_modes": {},
+  "system_names": {},
   "hidden_services": [],
   "check_new_versions": false,
   "last_version_check": 0,
@@ -249,6 +250,7 @@ Complete `config.json`, with every field at its default (the access key is made 
 | `speaker_events` | true/false | `false` | Instant updates from the speakers. |
 | `room_order` | list of text | `[]` | The order you arranged your rooms in (room ids, first to last). Rooms not listed come after, in the speakers' own order. Managed by *Arrange* in the Rooms panel. |
 | `item_order` | map of lists | `{}` | The order you arranged Favorites (`FV:2`) and Playlists (`SQ:`) in, as item keys (title and address) first to last. Items not listed come after, in the speakers' order. Kept on this computer; the speakers' own order isn't changed. Included in backups. Set by *Move earlier / Move to the start / Move later* on a tile's menu, and by the assistant's `move_item`. |
+| `system_names` | map of text | `{}` | Names you gave your systems, by household id, shown instead of "S1 system" / "S2 system". Set by right-clicking a system in the sidebar (or *Rename* in the Rooms list), or by the assistant's `rename_system`. Kept on this device only; nothing is written to the speakers. |
 | `start_modes` | map of text | `{}` | What to do with shuffle when starting an `album` or `playlist`: `shuffle` or `order`; missing leaves shuffle as it was. Set in Settings › General › *When I start an album or playlist*. |
 | `hidden_services` | list of numbers | `[]` | Service numbers you hid in Settings › Services › *More services*; hidden services leave that list, Music Library, Search and the assistant's `browse` and `search`. Nothing is signed out. |
 | `check_new_versions` | true/false | `false` | Look for a newer Roomtone at start-up and about once a day. |

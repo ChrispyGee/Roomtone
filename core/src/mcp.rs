@@ -91,7 +91,7 @@ impl Allowance {
             | "keep_in_step"
             | "restore_backup" => Allowance::Saved,
             "create_alarm" | "delete_alarm" | "set_alarm_enabled" => Allowance::Alarms,
-            "rename_room" | "set_sound" | "identify_speaker" | "set_volume_limits" | "make_stereo_pair" | "split_stereo_pair" => Allowance::Names,
+            "rename_room" | "rename_system" | "set_sound" | "identify_speaker" | "set_volume_limits" | "make_stereo_pair" | "split_stereo_pair" => Allowance::Names,
             "install_update" => Allowance::Updates,
             "save_backup" | "export_playlist" => Allowance::Files,
             _ => Allowance::Playback,
@@ -229,6 +229,12 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             "move_playback",
             "Move the music from `room` to `to_room`, in either system: it carries on there from the same song and place (or the same station), and stops in `room`.",
             json!({"type": "object", "properties": {"room": room, "to_room": {"type": "string", "description": "The room to move the music to."}}, "required": ["to_room"]}),
+            true,
+        ),
+        (
+            "rename_system",
+            "Give a system a name of the person's own (for example \"Kitchen\" or \"Downstairs\") so it can be told apart from the others; an empty name goes back to \"S1 system\" / \"S2 system\". `system` is its id or current name from get_status. Kept on this device only; nothing is written to the speakers.",
+            json!({"type": "object", "properties": {"system": {"type": "string", "description": "The system's id, or its current name, from get_status."}, "name": {"type": "string", "maxLength": 40, "description": "The new name; empty to clear it."}}, "required": ["system", "name"]}),
             true,
         ),
         (
@@ -578,6 +584,8 @@ impl Mcp {
             "year": it.year,
             "browsable": it.is_container,
             "art": it.art,
+            // Can a phone play it itself? (Lists to open say nothing: what is inside decides.)
+            "local": !it.is_container && crate::sources::local_address(it).is_ok(),
         })).collect::<Vec<_>>()}));
         items.iter().zip(refs).map(|(it, r)| format!("[{r}] {} — {} ({})", it.title, it.subtitle(), kind_label(&it.class))).collect::<Vec<_>>().join("\n")
     }
@@ -649,7 +657,8 @@ impl Mcp {
                     .map(|h| {
                         let behind = s.update_behind.get(&h.id).cloned().unwrap_or_default();
                         let n = if behind.is_empty() { h.rooms.len().max(1) } else { behind.len() };
-                        let mut o = json!({"system": h.system.label(), "rooms": h.rooms.iter().map(|r| r.name.clone()).collect::<Vec<_>>()});
+                        let mut o =
+                            json!({"system": h.system.label(), "id": h.id, "name": s.system_title(&h.id), "rooms": h.rooms.iter().map(|r| r.name.clone()).collect::<Vec<_>>()});
                         let (state, extra) = match s.updates.get(&h.id) {
                             None => ("not_checked", json!({})),
                             Some(UpdateState::Checking) => ("checking", json!({})),
@@ -693,6 +702,8 @@ impl Mcp {
                     .map(|h| {
                         json!({
                             "system": h.system.label(),
+                            "id": h.household,
+                            "name": s.system_title(&h.household),
                             "notes": h.notes,
                             "rooms": h.rooms.iter().map(|r| json!({
                                 "name": r.name, "model": r.model, "software": r.version,
@@ -722,8 +733,13 @@ impl Mcp {
                     .iter()
                     .enumerate()
                     .map(|(i, h)| {
+                        let label = s.system_label_of(&h.id);
                         json!({
                             "system": h.system.label(),
+                            "id": h.id,
+                            "name": label.as_ref().map(|l| l.title.clone()),
+                            "custom_name": label.as_ref().is_some_and(|l| l.custom),
+                            "hint": label.as_ref().map(|l| l.hint.clone()).filter(|x| !x.is_empty()),
                             "active_in_app": i == s.active,
                             "rooms": h.rooms.iter().map(|r| room_json(&s, r)).collect::<Vec<_>>(),
                             "groups": h.groups.iter().map(|g| self.group_line(&s, h, g)).collect::<Vec<_>>(),
@@ -1104,6 +1120,25 @@ impl Mcp {
                 let name = |g: &str| s.find_group(g).map(|(h, x)| h.group_name(x)).unwrap_or_default();
                 Ok(format!("Moving the music from {} to {}", name(&from), name(&to)))
             }
+            "rename_system" => {
+                let which = str_arg("system").unwrap_or_default();
+                let name = crate::model::clean_system_name(&str_arg("name").unwrap_or_default());
+                let hid = {
+                    let s = self.b.lock();
+                    let labels = s.system_labels();
+                    let hit = |f: &dyn Fn(usize) -> bool| (0..s.households.len()).filter(|&i| f(i)).collect::<Vec<_>>();
+                    let by_id = hit(&|i| s.households[i].id == which);
+                    let by_name = hit(&|i| labels[i].title.eq_ignore_ascii_case(which.trim()));
+                    match (by_id.as_slice(), by_name.as_slice()) {
+                        ([i], _) | ([], [i]) => s.households[*i].id.clone(),
+                        ([], []) => return Err(format!("There's no system called \"{which}\". Use an id or name from get_status.")),
+                        _ => return Err(format!("More than one system is called \"{which}\". Use its id from get_status.")),
+                    }
+                };
+                self.wait(Cmd::RenameSystem(hid.clone(), name.clone()))?;
+                let title = self.b.lock().system_title(&hid);
+                Ok(if name.is_empty() { format!("That system is called {title} again.") } else { format!("That system is now called {title}.") })
+            }
             "set_start_mode" => {
                 let kind = str_arg("kind").unwrap_or_default();
                 let mode = match str_arg("mode").as_deref() {
@@ -1305,7 +1340,10 @@ impl Mcp {
                 Ok(format!("Blinked the status light on {}.", self.room_name(&uuid)))
             }
             "check_for_updates" => {
-                let homes: Vec<(String, String)> = self.b.lock().households.iter().map(|h| (h.id.clone(), format!("{} system", h.system.label()))).collect();
+                let homes: Vec<(String, String)> = {
+                    let s = self.b.lock();
+                    s.households.iter().map(|h| (h.id.clone(), s.system_title(&h.id))).collect()
+                };
                 let mut lines = vec![];
                 for (hid, label) in homes {
                     self.wait(Cmd::CheckUpdates(hid.clone()))?;
@@ -1839,14 +1877,33 @@ mod unit {
     }
 
     #[test]
+    fn a_system_can_be_named_and_the_name_shows_in_status() {
+        let m = link();
+        let st = |m: &Mcp| -> Value { serde_json::from_str(&ok(m, "get_status", json!({}))).unwrap() };
+        let before = st(&m);
+        let first = &before["systems"][0];
+        let id = first["id"].as_str().unwrap().to_string();
+        assert_eq!(first["custom_name"], false);
+        assert!(ok(&m, "rename_system", json!({"system": id, "name": "  Downstairs   hi-fi "})).contains("Downstairs hi-fi"));
+        let after = st(&m);
+        assert_eq!(after["systems"][0]["name"], "Downstairs hi-fi");
+        assert_eq!(after["systems"][0]["custom_name"], true);
+        // By its current name, and an empty name goes back to the default.
+        assert!(ok(&m, "rename_system", json!({"system": "downstairs HI-FI", "name": ""})).contains("again"));
+        assert_eq!(st(&m)["systems"][0]["custom_name"], false);
+        assert!(tool(&m, "rename_system", json!({"system": "nope", "name": "x"})).1, "an unknown system is refused");
+        assert!(m.b.lock().config.system_names.is_empty());
+    }
+
+    #[test]
     fn tool_list_and_look_only_mode() {
         let m = link();
         // The unit tests share one settings folder, so another test may have switched these on.
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 79);
-        assert_eq!(all, 76, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 81);
+        assert_eq!(all, 78, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1856,7 +1913,7 @@ mod unit {
         }
         m.b.lock().config.mcp.allow_control = false;
         let look = rpc(&m, 2, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
-        assert_eq!(look.len(), 24);
+        assert_eq!(look.len(), 25);
         assert!(look.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
         let (text, err) = tool(&m, "playback", json!({"action": "pause"}));
         assert!(err && text.contains("only lets assistants look"));
@@ -2267,6 +2324,37 @@ mod unit {
     }
 
     #[test]
+    fn health_and_updates_say_which_system_and_keep_in_step_takes_a_name() {
+        let m = link();
+        m.b.lock().config.mcp.allow_saved = true;
+        let status: Value = serde_json::from_str(&ok(&m, "get_status", json!({}))).unwrap();
+        let id = status["systems"][0]["id"].as_str().unwrap().to_string();
+        let health: Value = serde_json::from_str(&ok(&m, "get_health", json!({}))).unwrap();
+        assert_eq!(health["systems"][0]["id"], id.as_str());
+        assert_eq!(health["systems"][0]["name"], status["systems"][0]["name"]);
+        let up: Value = serde_json::from_str(&ok(&m, "get_update_status", json!({}))).unwrap();
+        assert_eq!(up["systems"][0]["id"], id.as_str());
+        // keep_in_step finds the system to copy from by id, by name or by its kind, and refuses what it can't find or tell apart.
+        let (said, err) = tool(&m, "keep_in_step", json!({"from": "No such system"}));
+        assert!(err && said.contains("get_status"), "{said}");
+        assert!(!tool(&m, "keep_in_step", json!({"from": id.clone()})).1);
+        let name = status["systems"][0]["name"].as_str().unwrap().to_string();
+        assert!(!tool(&m, "keep_in_step", json!({"from": name.to_lowercase()})).1);
+        let kind = status["systems"][0]["system"].as_str().unwrap().to_string();
+        assert!(!tool(&m, "keep_in_step", json!({"from": kind})).1);
+        // Two systems of one kind: the kind alone is ambiguous, an id still works.
+        {
+            let mut s = m.b.lock();
+            let mut twin = s.households[0].clone();
+            twin.id = "twin-household".into();
+            s.households.push(twin);
+        }
+        let (said, err) = tool(&m, "keep_in_step", json!({"from": status["systems"][0]["system"]}));
+        assert!(err && said.contains("More than one"), "{said}");
+        assert!(!tool(&m, "keep_in_step", json!({"from": id})).1);
+    }
+
+    #[test]
     fn alarms_rooms_and_sound() {
         let m = link();
         let made = ok(&m, "create_alarm", json!({"room": "Bedroom", "time": "06:45", "days": ["mon", "fri"], "volume": 12}));
@@ -2284,6 +2372,35 @@ mod unit {
         assert!(m.b.lock().households.iter().any(|h| h.rooms.iter().any(|r| r.name == "Garden")));
         ok(&m, "sleep_timer", json!({"room": "Kitchen", "minutes": 30}));
         ok(&m, "set_play_mode", json!({"room": "Kitchen", "shuffle": true, "repeat": "all"}));
+    }
+
+    #[test]
+    fn a_ref_can_be_turned_into_an_address_for_an_app_that_plays_it_itself() {
+        let m = link();
+        let call = |name: &str, args: Value| rpc(&m, 1, "tools/call", json!({"name": name, "arguments": args}))["result"].clone();
+        ok(&m, "add_station", json!({"name": "Resolve FM", "url": "http://stream.example.com/resolve.mp3"}));
+        assert!(wait_for(5, || m.b.lock().config.stations.iter().any(|s| s.name == "Resolve FM")));
+        let found = call("search", json!({"query": "Resolve FM"}));
+        let r =
+            found["structuredContent"]["items"].as_array().unwrap().iter().find(|i| i["title"] == "Resolve FM").expect("the station is found")["ref"].as_str().unwrap().to_string();
+        let got = call("resolve_address", json!({"ref": r}));
+        assert_eq!(got["structuredContent"]["url"], "http://stream.example.com/resolve.mp3", "the speaker form is turned back: {got}");
+        assert_eq!(got["structuredContent"]["stream"], true);
+        let listed = found["structuredContent"]["items"].as_array().unwrap().iter().find(|i| i["title"] == "Resolve FM").unwrap().clone();
+        assert_eq!(listed["local"], true, "lists say what a phone can play itself");
+        assert_eq!(got["structuredContent"]["title"], "Resolve FM");
+        // The demo's favorites are made for speakers: they are refused, in words, and nothing is played.
+        let fav = call("list_favorites", json!({}));
+        let fr = fav["structuredContent"]["items"][0]["ref"].as_str().unwrap().to_string();
+        let (text, err) = tool(&m, "resolve_address", json!({"ref": fr}));
+        assert!(err && text.contains("Sonos"), "{text}");
+        assert_eq!(fav["structuredContent"]["items"][0]["local"], false, "speaker-only favorites are marked");
+        assert!(tool(&m, "resolve_address", json!({"ref": "nope"})).1);
+        assert!(tool(&m, "resolve_address", json!({})).1);
+        m.b.lock().config.mcp.allow_control = false;
+        assert!(!tool(&m, "resolve_address", json!({"ref": "nope"})).0.contains("only lets assistants look"), "it is a look-only tool");
+        m.b.lock().config.mcp.allow_control = true;
+        ok(&m, "remove_station", json!({"station": "Resolve FM"}));
     }
 
     #[test]
