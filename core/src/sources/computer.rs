@@ -111,7 +111,11 @@ fn library_item(e: &serde_json::Value, addr: &str) -> Option<Item> {
         title: text("title"),
         artist: text("artist"),
         album: text("album"),
-        class: if container { "object.container".into() } else { "object.item.audioItem.musicTrack".into() },
+        class: if container {
+            Some(text("class")).filter(|c| c.starts_with("object.container") && c.len() < 80).unwrap_or_else(|| "object.container".into())
+        } else {
+            "object.item.audioItem.musicTrack".into()
+        },
         uri,
         art,
         is_container: container,
@@ -258,9 +262,12 @@ mod tests {
         assert!(library_item(&folder, "10.0.0.5:52880").is_none(), "folder views are never taken");
         let outside = serde_json::json!({"id": "A:ARTIST", "container": true});
         assert!(library_item(&outside, "10.0.0.5:52880").is_none());
-        let album = serde_json::json!({"id": "LOCAL:ALBUM/x", "title": "Al", "container": true, "art": "/a/ab12?s=1"});
+        let album = serde_json::json!({"id": "LOCAL:ALBUM/x", "title": "Al", "container": true, "class": "object.container.album.musicAlbum", "art": "/a/ab12?s=1"});
         let a = library_item(&album, "10.0.0.5:52880").unwrap();
         assert!(a.is_container && a.uri.is_empty());
+        assert_eq!(a.class, "object.container.album.musicAlbum", "an album stays an album, so the phone can show it as one");
+        let odd = serde_json::json!({"id": "LOCAL:ALBUM/x", "container": true, "class": "object.item.audioItem"});
+        assert_eq!(library_item(&odd, "10.0.0.5:52880").unwrap().class, "object.container");
         assert_eq!(a.art.as_deref(), Some("http://10.0.0.5:52880/a/ab12?s=1"));
         assert!(library("8.8.8.8", "", "").is_err());
         assert!(library("127.0.0.1:9", "LOCAL:FOLDERS", "").is_err());
