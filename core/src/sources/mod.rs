@@ -3,6 +3,7 @@
 //! can play directly, so S1 and S2 systems both work.
 
 pub mod archive;
+pub mod computer;
 pub mod local;
 pub mod memory;
 pub mod podcasts;
@@ -193,7 +194,7 @@ pub fn local_address(item: &Item) -> Result<LocalAddress, String> {
     } else if u.starts_with("x-sonosapi-") || u.starts_with("x-sonos-http:") || u.starts_with("x-sonos-") || from_any_service(item) {
         return Err(format!("“{name}” comes from a streaming service or Sonos Radio, which only plays on Sonos speakers. Pick a speaker to play it."));
     } else if u.starts_with("x-file-cifs:") {
-        return Err(format!("“{name}” is a file on a network share that only the speakers can reach. Pick a speaker to play it."));
+        return Err(format!("“{name}” is a file on a network share. Pick a speaker to play it, or open Roomtone on your computer to play it here."));
     } else {
         return Err(format!("“{name}” can only play on Sonos speakers."));
     };

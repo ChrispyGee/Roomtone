@@ -586,6 +586,8 @@ impl Mcp {
             "art": it.art,
             // Can a phone play it itself? (Lists to open say nothing: what is inside decides.)
             "local": !it.is_container && crate::sources::local_address(it).is_ok(),
+            // A song on a network share: a phone can play it through the person's computer (resolve_address with `computer`).
+            "share": crate::sources::computer::is_share_song(it),
         })).collect::<Vec<_>>()}));
         items.iter().zip(refs).map(|(it, r)| format!("[{r}] {} — {} ({})", it.title, it.subtitle(), kind_label(&it.class))).collect::<Vec<_>>().join("\n")
     }
@@ -2396,6 +2398,8 @@ mod unit {
         assert!(err && text.contains("Sonos"), "{text}");
         assert_eq!(fav["structuredContent"]["items"][0]["local"], false, "speaker-only favorites are marked");
         assert!(tool(&m, "resolve_address", json!({"ref": "nope"})).1);
+        let (far, err) = tool(&m, "resolve_address", json!({"computer": "8.8.8.8"}));
+        assert!(err && far.contains("home network"), "a computer off the home network is refused: {far}");
         assert!(tool(&m, "resolve_address", json!({})).1);
         m.b.lock().config.mcp.allow_control = false;
         assert!(!tool(&m, "resolve_address", json!({"ref": "nope"})).0.contains("only lets assistants look"), "it is a look-only tool");
