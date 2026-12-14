@@ -80,7 +80,7 @@ Each phase is a small pull request with its spec, changelog and device test plan
 
 1. **Wanted.** Users have asked for it. Sonos stays the main focus; local play is a convenience for people who want one app for music and podcasts.
 2. **Off by default.** It is an experimental feature, switched on in Settings. With it off, nothing about "This phone" shows.
-3. **Pro.** Local play, Google Cast and AirPlay are all Roomtone Pro features. (This replaces the earlier suggestion that local play be free.)
+3. **Pro on the phones; free on the desktop.** Local play, Google Cast and AirPlay are Roomtone Pro features on the phone apps. Everything on the desktop app is free (it has no Pro gate), so "This computer" is free. (This replaces the earlier suggestion that local play be free everywhere.)
 4. **Android first.**
 5. **Test devices.** The office Google Home Mini can be used to try Cast and Bluetooth. No AirPlay receiver is named yet.
 
