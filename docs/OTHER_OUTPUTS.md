@@ -76,10 +76,23 @@ Each phase is a small pull request with its spec, changelog and device test plan
 - **Expectations.** Some people will expect Spotify to work on "This phone". The words on screen have to make the limit obvious before they try.
 - **Testing.** Only radio, podcasts and the Archive can be tried without a speaker of another make. Cast and AirPlay need real devices; the notes record that none is at hand.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-14)
 
-1. Is local play wanted at all, given the Sonos-controller focus? (The report says yes, small, Android first.)
-2. Should the card be off by default and switched on in Settings? (Recommended: yes.)
-3. Free or Pro for local play? (Recommended: free; Cast and AirPlay sending can be Pro.)
-4. Which phone first? (Recommended: Android, because the media session is already there.)
-5. Is there a Bluetooth speaker, an AirPlay receiver (a HomePod or Apple TV) and a Cast device (a Chromecast or Nest speaker) to test with?
+1. **Wanted.** Users have asked for it. Sonos stays the main focus; local play is a convenience for people who want one app for music and podcasts.
+2. **Off by default.** It is an experimental feature, switched on in Settings. With it off, nothing about "This phone" shows.
+3. **Pro.** Local play, Google Cast and AirPlay are all Roomtone Pro features. (This replaces the earlier suggestion that local play be free.)
+4. **Android first.**
+5. **Test devices.** The office Google Home Mini can be used to try Cast and Bluetooth. No AirPlay receiver is named yet.
+
+## Can our Spotify sign-in play Spotify on the phone?
+
+**Probably not as it stands, and the reason is the sign-in itself.** The sign-in used to browse a service is the one the speaker system uses for it (through Sonos's service interface). What it returns for Spotify is a reference that only a Sonos speaker can decode: the item's type is `audio/x-spotify` and the address is `x-sonos-spotify:…`, not a web address with audio behind it. Our sign-in therefore can't be turned into sound on the phone, however it is presented.
+
+What could work, and what each costs (*check first*: from general knowledge, not looked up):
+
+- **Hand off to the Spotify app on the phone.** Use Spotify's own sign-in and its remote-control interface (App Remote or the Web API's start-playback call) to tell the Spotify app on the phone to play. The sound comes from the Spotify app, not from Roomtone. This is a new sign-in (Spotify's, not the speaker system's), a new network destination (Spotify's servers), a Spotify developer registration with its usage limits, and the person needs the Spotify app and, I believe, Premium. It also conflicts with the "no accounts, no new network destinations" rules, so it needs an explicit decision before any work.
+- **Play Spotify audio inside Roomtone.** Not available to third-party apps, as far as I know. Treat as no.
+- **Other services** (Apple Music, Amazon, Deezer and the rest) have the same shape: protected audio, with each service's own app or SDK as the only legitimate player.
+
+So phase 1 stays with sources that are plain addresses, and the "Plays on Sonos speakers only" note stays on the services. The Spotify hand-off is a possible later phase, only if it is wanted and the rules question is settled.
+
