@@ -584,6 +584,8 @@ impl Mcp {
             "year": it.year,
             "browsable": it.is_container,
             "art": it.art,
+            // Can a phone play it itself? (Lists to open say nothing: what is inside decides.)
+            "local": !it.is_container && crate::sources::local_address(it).is_ok(),
         })).collect::<Vec<_>>()}));
         items.iter().zip(refs).map(|(it, r)| format!("[{r}] {} — {} ({})", it.title, it.subtitle(), kind_label(&it.class))).collect::<Vec<_>>().join("\n")
     }
@@ -1900,8 +1902,8 @@ mod unit {
         m.b.lock().config.mcp.allow_updates = false;
         m.b.lock().config.mcp.allow_files = false;
         let all = rpc(&m, 1, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len();
-        assert_eq!(tools().len(), 80);
-        assert_eq!(all, 77, "installing updates and saving files are off until switched on");
+        assert_eq!(tools().len(), 81);
+        assert_eq!(all, 78, "installing updates and saving files are off until switched on");
         let mut names: Vec<&str> = tools().iter().map(|t| t.0).collect();
         names.sort();
         names.dedup();
@@ -1911,7 +1913,7 @@ mod unit {
         }
         m.b.lock().config.mcp.allow_control = false;
         let look = rpc(&m, 2, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
-        assert_eq!(look.len(), 24);
+        assert_eq!(look.len(), 25);
         assert!(look.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
         let (text, err) = tool(&m, "playback", json!({"action": "pause"}));
         assert!(err && text.contains("only lets assistants look"));
@@ -2370,6 +2372,35 @@ mod unit {
         assert!(m.b.lock().households.iter().any(|h| h.rooms.iter().any(|r| r.name == "Garden")));
         ok(&m, "sleep_timer", json!({"room": "Kitchen", "minutes": 30}));
         ok(&m, "set_play_mode", json!({"room": "Kitchen", "shuffle": true, "repeat": "all"}));
+    }
+
+    #[test]
+    fn a_ref_can_be_turned_into_an_address_for_an_app_that_plays_it_itself() {
+        let m = link();
+        let call = |name: &str, args: Value| rpc(&m, 1, "tools/call", json!({"name": name, "arguments": args}))["result"].clone();
+        ok(&m, "add_station", json!({"name": "Resolve FM", "url": "http://stream.example.com/resolve.mp3"}));
+        assert!(wait_for(5, || m.b.lock().config.stations.iter().any(|s| s.name == "Resolve FM")));
+        let found = call("search", json!({"query": "Resolve FM"}));
+        let r =
+            found["structuredContent"]["items"].as_array().unwrap().iter().find(|i| i["title"] == "Resolve FM").expect("the station is found")["ref"].as_str().unwrap().to_string();
+        let got = call("resolve_address", json!({"ref": r}));
+        assert_eq!(got["structuredContent"]["url"], "http://stream.example.com/resolve.mp3", "the speaker form is turned back: {got}");
+        assert_eq!(got["structuredContent"]["stream"], true);
+        let listed = found["structuredContent"]["items"].as_array().unwrap().iter().find(|i| i["title"] == "Resolve FM").unwrap().clone();
+        assert_eq!(listed["local"], true, "lists say what a phone can play itself");
+        assert_eq!(got["structuredContent"]["title"], "Resolve FM");
+        // The demo's favorites are made for speakers: they are refused, in words, and nothing is played.
+        let fav = call("list_favorites", json!({}));
+        let fr = fav["structuredContent"]["items"][0]["ref"].as_str().unwrap().to_string();
+        let (text, err) = tool(&m, "resolve_address", json!({"ref": fr}));
+        assert!(err && text.contains("Sonos"), "{text}");
+        assert_eq!(fav["structuredContent"]["items"][0]["local"], false, "speaker-only favorites are marked");
+        assert!(tool(&m, "resolve_address", json!({"ref": "nope"})).1);
+        assert!(tool(&m, "resolve_address", json!({})).1);
+        m.b.lock().config.mcp.allow_control = false;
+        assert!(!tool(&m, "resolve_address", json!({"ref": "nope"})).0.contains("only lets assistants look"), "it is a look-only tool");
+        m.b.lock().config.mcp.allow_control = true;
+        ok(&m, "remove_station", json!({"station": "Resolve FM"}));
     }
 
     #[test]

@@ -160,6 +160,62 @@ pub fn service_of_item(item: &Item) -> Option<&'static Service> {
     SERVICES.iter().filter(|s| s.sid > 0).find(|s| from_service(item, s.sid))
 }
 
+/// What a phone or computer needs to play an item itself: a web address and a few details.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocalAddress {
+    pub url: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub art: Option<String>,
+    /// Seconds; 0 for a live stream or when the source doesn't say.
+    pub duration: f32,
+    pub is_stream: bool,
+}
+
+/// The web address a device other than a speaker can play for this item, or the reason it can't.
+/// Only addresses that are plain web audio qualify: radio streams (turned back from the speaker
+/// form), podcast episodes, Internet Archive files and songs served from a computer's library.
+/// Anything that only a speaker can decode (a streaming service, Sonos Radio, line-in, the queue)
+/// is refused in words a person can read.
+pub fn local_address(item: &Item) -> Result<LocalAddress, String> {
+    let name = &item.title;
+    if item.is_container || item.uri.trim().is_empty() {
+        return Err(format!("“{name}” is a list, not something to play. Open it and pick a song, station or episode."));
+    }
+    let u = item.uri.trim();
+    let url = if let Some(rest) = u.strip_prefix("x-rincon-mp3radio://") {
+        format!("http://{rest}")
+    } else if u.starts_with("http://") || u.starts_with("https://") {
+        u.to_string()
+    } else if u.starts_with("x-sonos-spotify:") || service_of_item(item).is_some_and(|s| s.id == "svc:9") {
+        return Err(format!("“{name}” is from Spotify, which only plays on Sonos speakers. Pick a speaker to play it."));
+    } else if u.starts_with("x-sonosapi-") || u.starts_with("x-sonos-http:") || u.starts_with("x-sonos-") || from_any_service(item) {
+        return Err(format!("“{name}” comes from a streaming service or Sonos Radio, which only plays on Sonos speakers. Pick a speaker to play it."));
+    } else if u.starts_with("x-file-cifs:") {
+        return Err(format!("“{name}” is a file on a network share that only the speakers can reach. Pick a speaker to play it."));
+    } else {
+        return Err(format!("“{name}” can only play on Sonos speakers."));
+    };
+    if from_any_service(item) {
+        return Err(format!("“{name}” comes from a streaming service, which only plays on Sonos speakers. Pick a speaker to play it."));
+    }
+    let is_stream = item.is_stream();
+    Ok(LocalAddress {
+        url,
+        title: name.clone(),
+        artist: item.artist.clone(),
+        album: if is_stream { String::new() } else { item.album.clone() },
+        art: item.art.clone(),
+        duration: if is_stream { 0.0 } else { item.duration },
+        is_stream,
+    })
+}
+
+fn from_any_service(item: &Item) -> bool {
+    service_of_item(item).is_some() || item.meta.contains("SA_RINCON") && !item.meta.contains("SA_RINCON65031_")
+}
+
 /// The list of favorites saved from one service ("FVSVC:204").
 pub fn favorites_id(sid: u32) -> String {
     format!("FVSVC:{sid}")
@@ -431,5 +487,49 @@ mod unit {
         let tracks = tracks_for(&song, &Config::default()).unwrap();
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].title, "A");
+    }
+
+    fn item(uri: &str) -> Item {
+        Item { title: "Thing".into(), uri: uri.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn stations_turn_back_into_web_addresses() {
+        let st = radio::my_station_item(&crate::config::Station { name: "Jazz".into(), url: "http://a.example/jazz.mp3".into(), genre: String::new() });
+        let a = local_address(&st).unwrap();
+        assert_eq!(a.url, "http://a.example/jazz.mp3");
+        assert!(a.is_stream);
+        assert_eq!(a.duration, 0.0);
+        let https = radio::station_item("Safe", "https://b.example/live", "", "", None, "radio");
+        assert_eq!(local_address(&https).unwrap().url, "https://b.example/live");
+    }
+
+    #[test]
+    fn episodes_archive_files_and_library_songs_play_as_they_are() {
+        let ep = Item { duration: 61.0, artist: "Show".into(), album: "Show".into(), ..item("https://cdn.example/ep1.mp3") };
+        let a = local_address(&ep).unwrap();
+        assert_eq!((a.url.as_str(), a.duration, a.artist.as_str(), a.is_stream), ("https://cdn.example/ep1.mp3", 61.0, "Show", false));
+        assert!(local_address(&item("https://archive.org/download/x/y.mp3")).is_ok());
+        assert!(local_address(&item("http://192.168.1.5:52880/t/abc.flac")).is_ok());
+    }
+
+    #[test]
+    fn what_only_a_speaker_can_decode_is_refused_in_words() {
+        let spotify = local_address(&item("x-sonos-spotify:spotify%3atrack%3a1?sid=9&flags=8232&sn=1")).unwrap_err();
+        assert!(spotify.contains("Spotify") && spotify.contains("Sonos speakers"), "{spotify}");
+        for uri in [
+            "x-sonosapi-hls-static:abc?sid=204",
+            "x-sonosapi-radio:station?sid=303",
+            "x-sonos-http:song.mp4?sid=2&flags=8224",
+            "x-rincon-queue:RINCON_1#0",
+            "x-sonos-htastream:RINCON_1:spdif",
+        ] {
+            assert!(local_address(&item(uri)).is_err(), "{uri}");
+        }
+        assert!(local_address(&item("x-file-cifs://nas/music/a.mp3")).unwrap_err().contains("network share"));
+        let folder = Item { is_container: true, ..item("") };
+        assert!(local_address(&folder).unwrap_err().contains("not something to play"));
+        let tagged = Item { meta: "<desc>SA_RINCON2823_</desc>".into(), ..item("https://example/x.mp3") };
+        assert!(local_address(&tagged).is_err(), "an item tagged with a service plays only on speakers");
     }
 }
