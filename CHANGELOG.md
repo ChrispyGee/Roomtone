@@ -6,6 +6,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- **"This computer" is its own place in the sidebar.** With *Play on this computer* on, *This computer* no longer sits at the end of a system's Rooms list. It has its own *PLACES* group below the systems, shows what is playing, and stays whichever system you pick. While it is the place to play, its card (play/pause, mute, volume) sits at the top of the right-hand panel. Nothing it can play has changed. The sidebar group is a small list (`AppState::places`) so other kinds of place can be added.
 - **The assistant can tell same-kind systems apart.** `get_health` and `get_update_status` now give each system's `id` (and `get_health` its `name`), as `get_status` does, and `keep_in_step`'s `from` takes a system's id or name as well as S1 or S2 (refusing an unknown name, or "S2" when two systems are S2). The phone apps use these so three S2 systems are no longer one heading. Checked with a unit test that adds a second system of one kind to the demo; not tried on real speakers.
 
 ### Added
