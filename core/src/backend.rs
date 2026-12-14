@@ -147,6 +147,8 @@ pub enum Cmd {
     CheckConnections,
     /// Switch lyrics (experimental) on or off.
     SetLyrics(bool),
+    /// Share the music folders with the phone apps (and advertise this computer to them).
+    SetShareMusic(bool),
     /// Switch the year look-up (experimental) on or off.
     SetLookUpYears(bool),
     /// Look up the years of these albums (artist, album) from Apple, slowly, in the background.
@@ -319,6 +321,8 @@ impl Backend {
         }
         if options.serve_local_music {
             crate::sources::local::start_server();
+            let share = backend.lock().config.share_music;
+            crate::sources::local::set_sharing(share);
             backend.send(Cmd::Rescan);
         }
         if demo_only {
@@ -1542,6 +1546,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::CheckConnections
         | Cmd::SetVersionCheck(_)
         | Cmd::SetLyrics(_)
+        | Cmd::SetShareMusic(_)
         | Cmd::ScanRange(_)
         | Cmd::SetLookUpYears(_)
         | Cmd::LookUpYears(_)
@@ -2733,6 +2738,15 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
         Cmd::SetLyrics(on) => {
             b.lock().config.show_lyrics = on;
             save(b);
+            Ok(None)
+        }
+        Cmd::SetShareMusic(on) => {
+            b.lock().config.share_music = on;
+            save(b);
+            if on {
+                crate::sources::local::start_server();
+            }
+            crate::sources::local::set_sharing(on);
             Ok(None)
         }
         Cmd::ScanRange(text) => {

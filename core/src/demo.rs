@@ -581,6 +581,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::CheckConnections
         | Cmd::SetVersionCheck(_)
         | Cmd::SetLyrics(_)
+        | Cmd::SetShareMusic(_)
         | Cmd::ScanRange(_)
         | Cmd::SetLookUpYears(_)
         | Cmd::LookUpYears(_)

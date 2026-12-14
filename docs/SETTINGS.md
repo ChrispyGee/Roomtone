@@ -105,6 +105,9 @@ File: `check_new_versions` (`true` / `false`), default `false`; `last_version_ch
 
 *Show lyrics for the song that's playing* (**off by default**, tagged *Experimental*): a *Lyrics* section on the Now Playing page. While the page is open, Roomtone sends the song's **title, artist, album and length** to [lrclib.net](https://lrclib.net), a free lyrics site run by volunteers (one or two plain requests per new song; no account, nothing else is sent). Lyrics with times highlight the current line and follow the song; others are shown as plain text. Nothing is saved: lyrics are kept in memory until you quit. Live radio isn't looked up. Lyrics are shared by the site's community, so some songs have none and some are wrong. This is a trial feature and may change or be removed.
 File: `show_lyrics` (`true` / `false`), default `false`.
+### Share my music with Roomtone on my phone
+*Share my music with Roomtone on my phone* (**off by default**; *Settings › Playback › Phone*): lets the Roomtone phone apps play songs from this computer's music folders, including songs the speakers read from them as a shared folder over the network. While on, this computer **announces itself on your home network** (`_roomtone._tcp`, carrying only its port, a version number and the computer's name) and the music server **answers the phone apps' questions** (which of its songs a shared-folder address is, and the songs and pictures they fetch). Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask; nothing goes over the internet and nothing else on the computer is shared. Off, it announces nothing and refuses those questions ("sharing is off"); the speakers play your folders as before either way.
+File: `share_music` (`true` / `false`), default `false`.
 ### Volume
 *Volume keys move the volume by* (**5 by default**; choose 1, 2, 5 or 10): how far Ctrl (Cmd on a Mac) with the up and down arrow keys moves the volume of the selected room or group. A smaller step suits quiet listening. A slider that has the keyboard focus still moves by 1 with the arrow keys and by 10 with Shift.
 File: `volume_step` (`1`, `2`, `5` or `10`), default `5`; any other number is read as `5`.
@@ -226,6 +229,7 @@ Complete `config.json`, with every field at its default (the access key is made 
   "check_new_versions": false,
   "last_version_check": 0,
   "remember_history": true,
+  "share_music": false,
   "show_lyrics": false,
   "volume_step": 5,
   "allow_update_install": false,
@@ -266,6 +270,7 @@ Complete `config.json`, with every field at its default (the access key is made 
 | `alarm_timers` | list | `[]` | The one-off timers Roomtone made (each: `household`, `id`, `due`), so it can tidy their alarms away after they ring. Kept by the app; leave it alone. |
 | `alarm_fades` | list | `[]` | The alarms that fade in (each: `household`, `id`, `minutes`, `volume`): the speaker holds such an alarm at a quiet volume, and Roomtone raises it to `volume` over `minutes` when it rings. Kept by the app; leave it alone. |
 | `look_up_years` | true/false | `false` | Experimental: look up the year of albums that come with none from Apple's iTunes Search, when searching by year. |
+| `share_music` | true/false | `false` | Let the phone apps play songs from the music folders: announce this computer on the home network and answer their questions. |
 | `show_lyrics` | true/false | `false` | Experimental: show lyrics on Now Playing, fetched from lrclib.net. |
 | `local_play` | true/false | `false` | Experimental: add a *This computer* room that plays radio, podcasts, Internet Archive items and library songs through this computer's own speakers. |
 | `probe_streams` | true/false | `false` | Experimental: show the bitrate and sample rate of an internet stream, or an average bitrate for a podcast episode, in Now Playing › Technical details, read from its own reply headers. |
