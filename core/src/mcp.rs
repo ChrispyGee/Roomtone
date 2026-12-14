@@ -200,7 +200,7 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         (
             "search",
             "Search the music library, favorites, playlists, this computer's music, radio, podcasts and connected services. Each result has a ref to pass to play. Give year (1985, 1980s or 1985-1989) to keep only what came out then; results whose source doesn't say when are left out. A query that is only a year works too.",
-            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "service": {"type": "string", "description": "Search only this connected service, e.g. Spotify"}, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
+            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "service": {"type": "string", "description": "Search only this connected service, e.g. Spotify"}, "computer": {"type": "string", "description": "Search only the music held by Roomtone on this computer (its home-network address), whichever system is selected. Needs sharing switched on there."}, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
             false,
         ),
         (
@@ -910,8 +910,14 @@ impl Mcp {
                 Ok(self.list_text("pl", &items, "No playlists saved yet."))
             }
             "search" => {
-                self.use_system_of(a)?;
                 let q = str_arg("query").map(|q| q.trim().to_string()).filter(|q| !q.is_empty()).ok_or("What should I search for?")?;
+                if let Some(computer) = str_arg("computer") {
+                    let limit = int_arg("limit").unwrap_or(25).clamp(1, 100) as usize;
+                    let mut items = crate::sources::computer::library(&computer, "", &q)?;
+                    items.truncate(limit);
+                    return Ok(self.list_text("pc", &items, &format!("Nothing on your computer matches “{q}”.")));
+                }
+                self.use_system_of(a)?;
                 let limit = int_arg("limit").unwrap_or(25).clamp(1, 100) as usize;
                 let years = match str_arg("year").map(|y| y.trim().to_string()).filter(|y| !y.is_empty()) {
                     Some(y) => Some(crate::years::YearRange::parse(&y).ok_or_else(|| format!("I can't read “{y}” as a year. Try 1985, 1980s or 1985-1989."))?),
@@ -2401,6 +2407,10 @@ mod unit {
         let (far, err) = tool(&m, "resolve_address", json!({"computer": "8.8.8.8"}));
         assert!(err && far.contains("home network"), "a computer off the home network is refused: {far}");
         assert!(tool(&m, "resolve_address", json!({})).1);
+        let (far, err) = tool(&m, "browse", json!({"computer": "8.8.8.8"}));
+        assert!(err && far.contains("home network"), "browsing a computer off the home network is refused: {far}");
+        let (far, err) = tool(&m, "search", json!({"query": "x", "computer": "8.8.8.8"}));
+        assert!(err && far.contains("home network"), "searching one is refused too: {far}");
         m.b.lock().config.mcp.allow_control = false;
         assert!(!tool(&m, "resolve_address", json!({"ref": "nope"})).0.contains("only lets assistants look"), "it is a look-only tool");
         m.b.lock().config.mcp.allow_control = true;

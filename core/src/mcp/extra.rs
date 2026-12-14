@@ -12,7 +12,7 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         (
             "browse",
             "Open the music sources step by step. Without a ref, lists the top level (favorites, playlists, the system's library, this computer's music, radio, podcasts, Internet Archive, connected services). Pass a ref from a previous browse to open it; play a ref with play.",
-            json!({"type": "object", "properties": {"ref": reff, "room": room}}),
+            json!({"type": "object", "properties": {"ref": reff, "room": room, "computer": {"type": "string", "description": "Browse the music held by Roomtone on this computer (its home-network address) instead, whichever system is selected. Needs sharing switched on there. Songs it lists can be played with resolve_address and the same computer."}}}),
             false,
         ),
         ("list_scenes", "The scenes saved in the app (each is a one-click set-up: rooms, volumes, what to play, a sleep timer).", json!({"type": "object", "properties": {}}), false),
@@ -355,6 +355,21 @@ impl Mcp {
             return None;
         }
         let result: ToolResult = (|| match name {
+            "browse" if str_arg("computer").is_some() => {
+                let computer = str_arg("computer").unwrap_or_default();
+                let (id, title) = match str_arg("ref") {
+                    None => (String::new(), "Your computer".to_string()),
+                    Some(r) => {
+                        let item = self.item_by_ref(&r)?;
+                        if !item.is_container {
+                            return Ok(format!("“{}” is something to play, not a folder. Use play or resolve_address with ref {r}.", item.title));
+                        }
+                        (item.id, item.title)
+                    }
+                };
+                let items = crate::sources::computer::library(&computer, &id, "")?;
+                Ok(format!("{title}:\n{}", self.list_text("pc", &items, "Nothing here.")))
+            }
             "browse" => match str_arg("ref") {
                 None => {
                     self.use_system_of(a)?;
