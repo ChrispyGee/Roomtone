@@ -2421,8 +2421,11 @@ mod unit {
         assert!(wait_for(5, || !heard.0.lock().unwrap().is_empty()), "nothing was opened");
         assert_eq!(*heard.0.lock().unwrap(), vec!["https://stream.example.com/local.mp3"], "the secure address first, and it worked");
         // A speaker-only favorite is refused in words and nothing more is opened.
-        let fav = rpc(&m, 1, "tools/call", json!({"name": "list_favorites", "arguments": {}}))["result"].clone();
-        let fr = fav["structuredContent"]["items"][0]["ref"].as_str().unwrap().to_string();
+        let mut spot = crate::sources::radio::station_item("Spotify Song", "", "", "", None, "radio");
+        spot.id = "SVC:spot".into();
+        spot.uri = "x-sonos-spotify:abc".into();
+        let fr = "speaker-only".to_string();
+        m.refs.lock().unwrap().insert(fr.clone(), spot);
         let (text, err) = tool(&m, "play", json!({"room": "This computer", "ref": fr}));
         assert!(err && text.contains("Sonos"), "{text}");
     }
