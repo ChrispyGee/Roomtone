@@ -584,6 +584,8 @@ impl Mcp {
             "year": it.year,
             "browsable": it.is_container,
             "art": it.art,
+            // Can a phone play it itself? (Lists to open say nothing: what is inside decides.)
+            "local": !it.is_container && crate::sources::local_address(it).is_ok(),
         })).collect::<Vec<_>>()}));
         items.iter().zip(refs).map(|(it, r)| format!("[{r}] {} — {} ({})", it.title, it.subtitle(), kind_label(&it.class))).collect::<Vec<_>>().join("\n")
     }
@@ -2384,12 +2386,15 @@ mod unit {
         let got = call("resolve_address", json!({"ref": r}));
         assert_eq!(got["structuredContent"]["url"], "http://stream.example.com/resolve.mp3", "the speaker form is turned back: {got}");
         assert_eq!(got["structuredContent"]["stream"], true);
+        let listed = found["structuredContent"]["items"].as_array().unwrap().iter().find(|i| i["title"] == "Resolve FM").unwrap().clone();
+        assert_eq!(listed["local"], true, "lists say what a phone can play itself");
         assert_eq!(got["structuredContent"]["title"], "Resolve FM");
         // The demo's favorites are made for speakers: they are refused, in words, and nothing is played.
         let fav = call("list_favorites", json!({}));
         let fr = fav["structuredContent"]["items"][0]["ref"].as_str().unwrap().to_string();
         let (text, err) = tool(&m, "resolve_address", json!({"ref": fr}));
         assert!(err && text.contains("Sonos"), "{text}");
+        assert_eq!(fav["structuredContent"]["items"][0]["local"], false, "speaker-only favorites are marked");
         assert!(tool(&m, "resolve_address", json!({"ref": "nope"})).1);
         assert!(tool(&m, "resolve_address", json!({})).1);
         m.b.lock().config.mcp.allow_control = false;
