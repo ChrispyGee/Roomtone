@@ -81,6 +81,8 @@ pub struct App {
     /// Lyrics: the song last asked for, and the line last scrolled to.
     lyrics_ui: (String, Option<usize>),
     local_vol: HashMap<String, (f32, Instant)>,
+    /// Group cards whose per-room volume sliders are open.
+    rooms_open: std::collections::HashSet<String>,
     asked: HashMap<String, Instant>,
     out: Vec<Cmd>,
     select: Option<String>,
@@ -279,6 +281,7 @@ impl App {
             seek_drag: None,
             lyrics_ui: Default::default(),
             local_vol: HashMap::new(),
+            rooms_open: Default::default(),
             asked: HashMap::new(),
             out: vec![],
             select: None,
@@ -667,7 +670,7 @@ impl App {
                 if let Some(dir) = save_to.parent() {
                     let _ = std::fs::create_dir_all(dir);
                 }
-                let [w, h] = img.size;
+                let [w, h] = img.resolution();
                 match image::save_buffer(&save_to, img.as_raw(), w as u32, h as u32, image::ExtendedColorType::Rgba8) {
                     Ok(()) => eprintln!("Saved screenshot to {}", save_to.display()),
                     Err(e) => eprintln!("Couldn't save screenshot: {e}"),
@@ -1023,7 +1026,49 @@ impl App {
                         self.group_editor = Some((g.id.clone(), g.members.clone()));
                     }
                 }
+                if g.members.len() > 1 {
+                    let open = self.rooms_open.contains(&g.id);
+                    let tip = if open { t!("Hide room volumes") } else { t!("Show room volumes") };
+                    let cb = icon_button(ui, if open { Icon::Up } else { Icon::Down }, 16.0, TEXT_DIM()).on_hover_text(tip);
+                    inner_hot |= cb.hovered();
+                    if cb.clicked() && !self.rooms_open.remove(&g.id) {
+                        self.rooms_open.insert(g.id.clone());
+                    }
+                }
             });
+            if g.members.len() > 1 && self.rooms_open.contains(&g.id) {
+                ui.add_space(4.0);
+                for m in &g.members {
+                    if let Some(r) = h.room(m) {
+                        let key = format!("r:{}", r.uuid);
+                        ui.horizontal(|ui| {
+                            ui.add_space(22.0);
+                            let (a, b) = (r.uuid.clone(), r.uuid.clone());
+                            let name = r.name.clone();
+                            let (volume, muted) = (r.volume, r.muted);
+                            ui.allocate_ui_with_layout(vec2(88.0, 20.0), Layout::left_to_right(Align::Center), |ui| {
+                                ui.set_width(88.0);
+                                ui.add(egui::Label::new(RichText::new(&name).size(12.5).color(TEXT_DIM())).truncate());
+                            });
+                            let mm = icon_button(ui, if muted { Icon::Muted } else { Icon::Speaker }, 14.0, if muted { BAD() } else { TEXT_DIM() });
+                            inner_hot |= mm.hovered();
+                            if mm.clicked() {
+                                self.send(Cmd::RoomMute(b, !muted));
+                            }
+                            let mut v = self.shown_volume(&key, volume);
+                            let w = ui.available_width() - 40.0;
+                            let said = t!("{n} of 100", n = (v * 100.0).round() as u32);
+                            let (sr, changed) = slider(ui, &key, &name, &mut v, w, TEXT_DIM(), &said);
+                            inner_hot |= sr.hovered() || sr.dragged();
+                            if changed {
+                                self.local_vol.insert(key.clone(), (v, Instant::now()));
+                                self.send(Cmd::RoomVolume(a, (v * 100.0).round() as u8));
+                            }
+                            ui.label(RichText::new(format!("{}", (v * 100.0).round() as u8)).size(11.5).color(TEXT_DIM()));
+                        });
+                    }
+                }
+            }
         });
         let rect = resp.response.rect;
         // Right-click: move what is playing here to another room (any system).
