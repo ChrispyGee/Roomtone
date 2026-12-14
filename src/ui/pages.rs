@@ -760,6 +760,16 @@ impl App {
 
     fn service_cards(&mut self, ui: &mut Ui, s: &AppState) {
         section_title(ui, t!("Streaming services"));
+        let local = s.local_target();
+        if local {
+            ui.label(RichText::new(t!("Plays on Sonos speakers only")).size(12.5).color(TEXT_DIM()));
+            ui.label(
+                RichText::new(t!("This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service."))
+                    .size(12.0)
+                    .color(TEXT_FAINT()),
+            );
+            ui.add_space(8.0);
+        }
         // Services that only play what's saved in Favorites get a card for those favorites.
         let favs: Vec<Item> = match self.browse(s, "FV:2") {
             Some(Browse::Ready(v)) => v.clone(),
@@ -801,7 +811,9 @@ impl App {
             .iter()
             .filter(|a| !s.config.service_hidden(a.sid) && s.service_state(a.sid) != crate::sources::ServiceState::NotOffered)
             .map(|a| {
-                let sub = if s.service_state(a.sid) == crate::sources::ServiceState::ElsewhereOnly {
+                let sub = if local {
+                    t!("Plays on Sonos speakers only").to_string()
+                } else if s.service_state(a.sid) == crate::sources::ServiceState::ElsewhereOnly {
                     t!("Signed in on your other system").to_string()
                 } else {
                     t!("Browse playlists, albums, artists and more").to_string()
@@ -2735,6 +2747,10 @@ impl App {
                 self.look_up_years_card(ui, s);
                 ui.add_space(14.0);
                 self.probe_streams_card(ui, s);
+                if s.local_available && crate::local_play::pro_unlocked() {
+                    ui.add_space(14.0);
+                    self.local_play_card(ui, s);
+                }
             }
             2 => self.services_tab(ui, s),
             3 => {
@@ -3990,6 +4006,39 @@ impl App {
         });
         if on != s.config.probe_streams {
             self.send(Cmd::SetProbeStreams(on));
+        }
+    }
+
+    /// The switch for playing on this computer's own speakers or headphones.
+    fn local_play_card(&mut self, ui: &mut Ui, s: &AppState) {
+        experimental_title(ui, t!("Play on this computer"));
+        // Picture checks (ROOMTONE_TEST_LOCAL): bring this card into view.
+        if std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            ui.scroll_to_rect(Rect::from_min_size(ui.cursor().min, vec2(1.0, 190.0)), Some(Align::BOTTOM));
+        }
+        let mut on = s.config.local_play;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.set_min_height(40.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
+                    ui.label(RichText::new(t!("Add This computer as a place to play")).color(TEXT()));
+                    ui.label(
+                        RichText::new(t!(
+                            "With this on, a This computer room appears with your speakers. Pick it and radio stations, podcasts, Internet Archive items and the songs in your library play through this computer's own speakers or headphones, using this computer's volume. Streaming services such as Spotify keep playing on Sonos speakers only. Radio and podcast addresses are tried over a secure connection first. Nothing is sent anywhere new. This is experimental and may change."
+                        ))
+                        .size(12.0)
+                        .color(TEXT_DIM()),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    toggle(ui, &mut on, t!("Add This computer as a place to play"));
+                });
+            });
+        });
+        if on != s.config.local_play {
+            self.send(Cmd::SetLocalPlay(on));
         }
     }
 

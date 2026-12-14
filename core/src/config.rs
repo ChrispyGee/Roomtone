@@ -527,6 +527,11 @@ pub struct Config {
     /// off until switched on). Sends artist and album names.
     #[serde(default)]
     pub look_up_years: bool,
+    /// Play on this computer's own speakers or headphones as well as on Sonos rooms (experimental;
+    /// off until switched on). Adds a *This computer* room for radio, podcasts, Internet Archive
+    /// and the songs in this computer's library; streaming services stay on the speakers.
+    #[serde(default)]
+    pub local_play: bool,
     /// How much the volume keyboard shortcut (Ctrl or Cmd with the up and down arrows) changes the
     /// volume: 1, 2, 5 or 10.
     #[serde(default = "default_volume_step")]
@@ -605,6 +610,7 @@ impl Default for Config {
             show_lyrics: false,
             probe_streams: false,
             look_up_years: false,
+            local_play: false,
             volume_step: 5,
             show_alarms: None,
             show_scenes: None,

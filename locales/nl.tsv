@@ -1080,3 +1080,25 @@ Name this system	Geef dit systeem een naam
 Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.	Alleen jij ziet deze naam, op dit apparaat. Er verandert niets op de speakers. Laat het leeg om terug te gaan naar S1 of S2.
 Rename this system…	Dit systeem hernoemen…
 That system isn't here any more.	Dat systeem is er niet meer.
+Add This computer as a place to play	Deze computer toevoegen als plek om af te spelen
+Couldn't play “{title}” on this computer: {error}	‘{title}’ kon niet worden afgespeeld op deze computer: {error}
+Music can't be moved to or from this computer yet.	Muziek kan nog niet naar of van deze computer worden verplaatst.
+Nothing to play.	Niets om af te spelen.
+Pick something to play on this computer first.	Kies eerst iets om op deze computer af te spelen.
+Play on this computer	Afspelen op deze computer
+Playing on this computer is switched off. Turn it on in Settings.	Afspelen op deze computer staat uit. Zet het aan in Instellingen.
+Plays on Sonos speakers only	Speelt alleen op Sonos-speakers
+This computer's speakers	Speakers van deze computer
+That is the first one in the list.	Dit is de eerste in de lijst.
+That song isn't in the list any more.	Dat nummer staat niet meer in de lijst.
+That was the last one in the list.	Dat was de laatste in de lijst.
+The station stopped sending sound. Press play to join it again.	De zender stuurt geen geluid meer. Druk op afspelen om weer mee te luisteren.
+There is no sleep timer for this computer yet.	Voor deze computer is er nog geen slaaptimer.
+This computer can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Dat kan deze computer niet. Hij speelt radio, podcasts, Internet Archive en de nummers uit je bibliotheek.
+This computer can't play sound right now.	Deze computer kan nu geen geluid afspelen.
+This computer can't skip around inside a song or episode yet.	Deze computer kan nog niet binnen een nummer of aflevering spoelen.
+This computer plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Deze computer speelt het ene na het andere, op volgorde. Willekeurig en herhalen zijn voor Sonos-kamers.
+This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.	Deze computer speelt radio, podcasts, Internet Archive en de nummers uit je bibliotheek. Kies een speaker om een streamingdienst af te spelen.
+With this on, a This computer room appears with your speakers. Pick it and radio stations, podcasts, Internet Archive items and the songs in your library play through this computer's own speakers or headphones, using this computer's volume. Streaming services such as Spotify keep playing on Sonos speakers only. Radio and podcast addresses are tried over a secure connection first. Nothing is sent anywhere new. This is experimental and may change.	Als dit aan staat, verschijnt naast je speakers een kamer Deze computer. Kies die en radiozenders, podcasts, Internet Archive-items en de nummers uit je bibliotheek spelen via de eigen speakers of koptelefoon van deze computer, met het volume van deze computer. Streamingdiensten zoals Spotify blijven alleen op Sonos-speakers spelen. Radio- en podcastadressen worden eerst via een beveiligde verbinding geprobeerd. Er wordt niets naar nieuwe bestemmingen gestuurd. Dit is experimenteel en kan veranderen.
+{n} of these can only play on Sonos speakers and were left out.	{n} hiervan spelen alleen op Sonos-speakers en zijn weggelaten.
+“{title}” uses a kind of stream (HLS) that this computer can't play yet. Try another station.	‘{title}’ gebruikt een soort stream (HLS) die deze computer nog niet kan afspelen. Probeer een andere zender.

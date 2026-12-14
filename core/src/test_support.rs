@@ -37,5 +37,8 @@ pub fn demo_backend() -> Backend {
     isolate();
     let b = Backend::start(Waker::none(), true);
     assert!(wait_for(10, || b.lock().households.len() == 2), "the demo system didn't load");
+    // The tests share one settings folder, and the test that names a system writes its name there
+    // for a moment; a backend that starts in that moment would read it and call the system by it.
+    b.lock().config.system_names.clear();
     b
 }

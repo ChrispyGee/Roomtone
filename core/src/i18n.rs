@@ -166,6 +166,7 @@ mod tests {
         include_str!("../../src/traymenu.rs"),
         include_str!("../../src/windows_tray.rs"),
         include_str!("limits.rs"),
+        include_str!("local_play.rs"),
     ];
 
     /// Read one Rust string literal starting at the opening quote; returns its text and the rest.

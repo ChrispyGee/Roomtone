@@ -233,6 +233,17 @@ impl App {
         };
         theme::apply(&cc.egui_ctx);
         let backend = Backend::start(window_waker(&cc.egui_ctx), demo);
+        // For pictures of the experimental "This computer" room without changing the saved settings.
+        if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            backend.lock().config.local_play = true;
+        }
+        #[cfg(feature = "local-audio")]
+        if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            // Pictures never make a sound.
+            backend.set_local_output(&window_waker(&cc.egui_ctx), std::sync::Arc::new(crate::local_audio::Silent::default()));
+        } else {
+            crate::local_audio::install(&backend, &window_waker(&cc.egui_ctx));
+        }
         // Picture checks mustn't take the assistant link's port from a running copy.
         if shot.is_none() {
             crate::mcp::start_http(crate::mcp::Mcp::new(backend.clone()), window_waker(&cc.egui_ctx));
@@ -440,6 +451,12 @@ impl App {
                 };
                 self.open(&Item { id: id.clone(), title: id, is_container: true, parent_id, class, uri, ..Default::default() });
             }
+        }
+        // Test hook: pick This computer and start a station on it (ROOMTONE_TEST_LOCAL=play); it makes no sound.
+        if self.frame == 30 && std::env::var("ROOMTONE_TEST_LOCAL").is_ok_and(|v| v == "play") {
+            let station = crate::sources::radio::station_item("Jazz Late Night", "http://stream.example.com/jazz.mp3", "", "Jazz", None, "radio");
+            self.backend.lock().selected_group = Some(crate::local_play::GROUP_ID.into());
+            self.backend.send(Cmd::PlayItem(crate::local_play::GROUP_ID.into(), station, crate::net::speaker::PlayHow::Now));
         }
         // Test hook: show the queue, with song N playing (ROOMTONE_TEST_QUEUE=4).
         if self.frame == 10 {
@@ -860,6 +877,14 @@ impl App {
                     self.room_card(ui, s, h, g, selected, arrange);
                     ui.add_space(8.0);
                 }
+                // The computer's own room (experimental): always last, never groupable or draggable.
+                if let Some(lh) = &s.local {
+                    for g in &lh.groups {
+                        let selected = s.selected_group.as_deref() == Some(g.id.as_str());
+                        self.room_card(ui, s, lh, g, selected, None);
+                        ui.add_space(8.0);
+                    }
+                }
                 self.rooms_drag(ui, h, &shown);
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -906,6 +931,7 @@ impl App {
             .stroke(if selected { Stroke::new(1.5_f32, ACCENT().gamma_multiply(0.8)) } else { Stroke::NONE })
             .inner_margin(12.0);
         let mut inner_hot = false;
+        let is_local = crate::local_play::is_local(&g.id);
         let resp = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -922,7 +948,9 @@ impl App {
                     let w = ui.available_width() - if arrange.is_some() { 84.0 } else { 44.0 };
                     ui.add_space(3.0);
                     clipped_label(ui, &h.group_name(g), 15.0, TEXT(), w, true);
-                    let line = if g.now.is_empty() {
+                    let line = if g.now.is_empty() && is_local {
+                        t!("This computer's speakers").to_string()
+                    } else if g.now.is_empty() {
                         t!("Nothing playing").to_string()
                     } else if g.now.artist.is_empty() {
                         g.now.title.clone()
@@ -985,16 +1013,18 @@ impl App {
                     self.send(Cmd::GroupVolume(g.id.clone(), (v * 100.0).round() as u8));
                 }
                 ui.label(RichText::new(format!("{}", (v * 100.0).round() as u8)).size(12.0).color(TEXT_DIM()));
-                let gb = icon_button(ui, Icon::Rooms, 16.0, TEXT_DIM()).on_hover_text(t!("Group rooms"));
-                inner_hot |= gb.hovered();
-                if gb.clicked() {
-                    self.group_editor = Some((g.id.clone(), g.members.clone()));
+                if !is_local {
+                    let gb = icon_button(ui, Icon::Rooms, 16.0, TEXT_DIM()).on_hover_text(t!("Group rooms"));
+                    inner_hot |= gb.hovered();
+                    if gb.clicked() {
+                        self.group_editor = Some((g.id.clone(), g.members.clone()));
+                    }
                 }
             });
         });
         let rect = resp.response.rect;
         // Right-click: move what is playing here to another room (any system).
-        if !g.now.is_empty() {
+        if !g.now.is_empty() && !is_local {
             let from = g.id.clone();
             resp.response.context_menu(|ui| {
                 ui.label(RichText::new(t!("Move the music to…")).color(TEXT_DIM()).size(12.0));
@@ -1028,7 +1058,7 @@ impl App {
         // A press that then moves becomes a drag (see `rooms_drag`); not while arranging. (Not
         // `card.hovered()`: egui says a card isn't hovered while the button is held down, but the
         // pointer is still over it.)
-        if !inner_hot && arrange.is_none() && card.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
+        if !inner_hot && arrange.is_none() && !is_local && card.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
             self.press_card = ui.input(|i| i.pointer.press_origin()).map(|p| (g.id.clone(), p));
         }
         if std::env::var_os("ROOMTONE_TEST_DRAG").is_some() {
@@ -1036,7 +1066,7 @@ impl App {
             self.test_cards.push((g.id.clone(), rect.center()));
         }
         // Dragging another room over this one: it is where that room would join.
-        if self.drag_room.as_deref().is_some_and(|d| d != g.id) && ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| rect.contains(p)) {
+        if !is_local && self.drag_room.as_deref().is_some_and(|d| d != g.id) && ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| rect.contains(p)) {
             self.drop_over = Some(g.id.clone());
             ui.painter().rect_stroke(rect, 16.0, Stroke::new(2.5_f32, ACCENT()), egui::StrokeKind::Inside);
         }

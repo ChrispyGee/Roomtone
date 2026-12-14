@@ -45,6 +45,10 @@ pub fn limit(s: &AppState, cmd: Cmd) -> (Cmd, Option<String>) {
     if !any(l) {
         return (cmd, None);
     }
+    // The volume on this computer is the computer's own; Sonos limits and quiet hours don't reach it.
+    if crate::local_play::targets_local(&cmd) {
+        return (cmd, None);
+    }
     let now = s.local_minute();
     match cmd {
         Cmd::RoomVolume(room, v) => {

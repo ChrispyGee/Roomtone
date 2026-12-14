@@ -787,6 +787,14 @@ pub struct AppState {
     pub households: Vec<Household>,
     pub active: usize,
     pub selected_group: Option<String>,
+    /// "This computer" as a one-room system of its own, while the experimental *Play on this
+    /// computer* switch is on and something can play (see `local_play`). It is not in `households`,
+    /// so nothing that talks to speakers ever tries to reach it.
+    pub local: Option<Household>,
+    /// The program has a way to make sound on this computer (so the switch is worth showing).
+    pub local_available: bool,
+    /// What the computer is playing and the list it is working through (see `local_play`).
+    pub local_play: crate::local_play::Playing,
     pub browse: HashMap<String, Browse>,
     pub alarms: Option<Vec<Alarm>>,
     /// The system's alarms can't ring because it has no time zone set (read when alarms load).
@@ -955,6 +963,9 @@ impl Default for AppState {
             households: vec![],
             active: 0,
             selected_group: None,
+            local: None,
+            local_available: false,
+            local_play: Default::default(),
             browse: HashMap::new(),
             alarms: None,
             alarms_zone_unset: false,
@@ -1082,16 +1093,16 @@ impl AppState {
         self.households.get(self.active)
     }
     pub fn find_group(&self, gid: &str) -> Option<(&Household, &Group)> {
-        self.households.iter().find_map(|h| h.groups.iter().find(|g| g.id == gid).map(|g| (h, g)))
+        self.households.iter().chain(self.local.as_ref()).find_map(|h| h.groups.iter().find(|g| g.id == gid).map(|g| (h, g)))
     }
     pub fn group_mut(&mut self, gid: &str) -> Option<&mut Group> {
-        self.households.iter_mut().find_map(|h| h.groups.iter_mut().find(|g| g.id == gid))
+        self.households.iter_mut().chain(self.local.as_mut()).find_map(|h| h.groups.iter_mut().find(|g| g.id == gid))
     }
     pub fn find_room(&self, uuid: &str) -> Option<(&Household, &Room)> {
-        self.households.iter().find_map(|h| h.room(uuid).map(|r| (h, r)))
+        self.households.iter().chain(self.local.as_ref()).find_map(|h| h.room(uuid).map(|r| (h, r)))
     }
     pub fn room_mut(&mut self, uuid: &str) -> Option<&mut Room> {
-        self.households.iter_mut().find_map(|h| h.room_mut(uuid))
+        self.households.iter_mut().chain(self.local.as_mut()).find_map(|h| h.room_mut(uuid))
     }
     /// The group in another system that follows this one, or the one it follows.
     pub fn linked_with(&self, gid: &str) -> Option<&str> {
@@ -1107,7 +1118,7 @@ impl AppState {
     }
     pub fn coordinator_ip(&self, gid: &str) -> Option<String> {
         let (h, g) = self.find_group(gid)?;
-        h.room(&g.coordinator).map(|r| r.ip.clone())
+        h.room(&g.coordinator).map(|r| r.ip.clone()).filter(|ip| !ip.is_empty())
     }
     pub fn room_ip(&self, uuid: &str) -> Option<String> {
         self.find_room(uuid).map(|(_, r)| r.ip.clone())
@@ -1135,6 +1146,10 @@ impl AppState {
     /// The system the selected room is in, else the shown one: where a song from Search or Browse would play.
     pub fn target_household(&self) -> Option<&Household> {
         self.selected_group.as_ref().and_then(|g| self.find_group(g)).map(|(h, _)| h).or_else(|| self.household())
+    }
+    /// Is the computer's own room the one picked to play on?
+    pub fn local_target(&self) -> bool {
+        self.local.is_some() && self.selected_group.as_deref().is_some_and(crate::local_play::is_local)
     }
     pub fn any_ip(&self) -> Option<String> {
         self.household().and_then(|h| h.rooms.first()).map(|r| r.ip.clone())
@@ -1164,7 +1179,7 @@ impl AppState {
             self.selected_group = None;
             return;
         };
-        let valid = self.selected_group.as_ref().is_some_and(|s| h.groups.iter().any(|g| &g.id == s));
+        let valid = self.selected_group.as_ref().is_some_and(|s| h.groups.iter().any(|g| &g.id == s) || (self.local.is_some() && crate::local_play::is_local(s)));
         if !valid {
             let pick = h.groups.iter().find(|g| g.now.transport == Transport::Playing).or(h.groups.first());
             self.selected_group = pick.map(|g| g.id.clone());

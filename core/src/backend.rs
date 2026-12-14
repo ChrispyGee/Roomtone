@@ -153,6 +153,8 @@ pub enum Cmd {
     LookUpYears(Vec<(String, String)>),
     /// Switch the stream look-up (bitrate and rate from the stream's own headers) on or off.
     SetProbeStreams(bool),
+    /// Switch playing on this computer (experimental) on or off.
+    SetLocalPlay(bool),
     /// Ask a stream's address what it says about its sound.
     ProbeStream(String),
     SetVolumeStep(u8),
@@ -245,6 +247,10 @@ pub struct Backend {
     pub state: Arc<Mutex<AppState>>,
     tx: Sender<(u64, Cmd)>,
     seq: Arc<AtomicU64>,
+    /// What makes sound on this computer, once the program has installed one (see `local_play`).
+    pub(crate) local_out: Arc<Mutex<Option<Arc<dyn crate::local_play::Output>>>>,
+    /// Held while a start on this computer opens its address, so starts don't overlap.
+    pub(crate) local_turn: Arc<Mutex<()>>,
 }
 
 /// What a program embedding the core wants it to do on its own. The desktop program wants all of it;
@@ -278,7 +284,7 @@ impl Backend {
         crate::i18n::set_language(&first.config.language);
         let state = Arc::new(Mutex::new(first));
         let (tx, rx) = channel();
-        let backend = Backend { state: state.clone(), tx, seq: Arc::new(AtomicU64::new(0)) };
+        let backend = Backend { state: state.clone(), tx, seq: Arc::new(AtomicU64::new(0)), local_out: Default::default(), local_turn: Default::default() };
         {
             let b = backend.clone();
             let ctx = ctx.clone();
@@ -1030,6 +1036,11 @@ fn copy_playback(b: &Backend, lead: &str, follow: &str) {
 }
 
 fn optimistic(s: &mut AppState, cmd: &Cmd) {
+    // On this computer the worker changes what is shown itself, as it does it (the buttons that
+    // would only be guessed at here, such as play and pause, are answered at once there).
+    if crate::local_play::targets_local(cmd) && matches!(cmd, Cmd::Play(_) | Cmd::Pause(_) | Cmd::Seek(..) | Cmd::SetPlayMode(..) | Cmd::SetCrossfade(..) | Cmd::SleepTimer(..)) {
+        return;
+    }
     match cmd {
         Cmd::GroupVolume(g, v) => {
             let ids = s.find_group(g).map(|(_, g)| g.members.clone()).unwrap_or_default();
@@ -1171,7 +1182,25 @@ fn worker(b: Backend, rx: Receiver<(u64, Cmd)>, ctx: Waker) {
                 }
                 s.toast(e, true);
             };
+            // The computer's own room is looked after here, never by the speaker code below.
+            if crate::local_play::wants(&cmd) {
+                if let Err(e) = crate::local_play::run(&b, &ctx, cmd) {
+                    failed(&b, e);
+                }
+                b.lock().done_seq = seq;
+                ctx.request_repaint();
+                continue;
+            }
             let cmd = match run_common(&b, &ctx, cmd) {
+                Ok(Some(c)) if crate::local_play::targets_local(&c) => {
+                    // A folder, album or dropped file that run_common turned into a list of songs.
+                    if let Err(e) = crate::local_play::run(&b, &ctx, c) {
+                        failed(&b, e);
+                    }
+                    b.lock().done_seq = seq;
+                    ctx.request_repaint();
+                    continue;
+                }
                 Ok(Some(c)) => c,
                 Ok(None) => {
                     b.lock().done_seq = seq;
@@ -1517,6 +1546,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::SetLookUpYears(_)
         | Cmd::LookUpYears(_)
         | Cmd::SetProbeStreams(_)
+        | Cmd::SetLocalPlay(_)
         | Cmd::ProbeStream(_)
         | Cmd::SetVolumeStep(_)
         | Cmd::SetFeature(..)
@@ -2770,6 +2800,11 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
         }
         Cmd::SetProbeStreams(on) => {
             b.lock().config.probe_streams = on;
+            save(b);
+            Ok(None)
+        }
+        Cmd::SetLocalPlay(on) => {
+            crate::local_play::set_switch(b, on);
             save(b);
             Ok(None)
         }
