@@ -61,6 +61,7 @@ fn get_json(url: &str) -> Result<serde_json::Value, String> {
 fn get_json_up_to(url: &str, cap: u64) -> Result<serde_json::Value, String> {
     let resp = agent().get(url).call().map_err(|e| match e {
         ureq::Error::Status(403, _) => "Sharing is off on that computer. In Roomtone there, turn on “Share my music with Roomtone on my phone”.".to_string(),
+        ureq::Error::Status(404, _) => "That computer's Roomtone is too old for this. Update Roomtone there, then try again.".to_string(),
         _ => "Roomtone isn't answering on that computer. Open Roomtone there and check the address.".to_string(),
     })?;
     let mut body = String::new();
