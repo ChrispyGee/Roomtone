@@ -1080,8 +1080,32 @@ Name this system	Geef dit systeem een naam
 Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.	Alleen jij ziet deze naam, op dit apparaat. Er verandert niets op de speakers. Laat het leeg om terug te gaan naar S1 of S2.
 Rename this system…	Dit systeem hernoemen…
 That system isn't here any more.	Dat systeem is er niet meer.
+Add This computer as a place to play	Deze computer toevoegen als plek om af te spelen
+Couldn't play “{title}” on this computer: {error}	‘{title}’ kon niet worden afgespeeld op deze computer: {error}
+Music can't be moved to or from this computer yet.	Muziek kan nog niet naar of van deze computer worden verplaatst.
+Nothing to play.	Niets om af te spelen.
+Pick something to play on this computer first.	Kies eerst iets om op deze computer af te spelen.
+Play on this computer	Afspelen op deze computer
+Playing on this computer is switched off. Turn it on in Settings.	Afspelen op deze computer staat uit. Zet het aan in Instellingen.
+Plays on Sonos speakers only	Speelt alleen op Sonos-speakers
+This computer's speakers	Speakers van deze computer
+That is the first one in the list.	Dit is de eerste in de lijst.
+That song isn't in the list any more.	Dat nummer staat niet meer in de lijst.
+That was the last one in the list.	Dat was de laatste in de lijst.
+The station stopped sending sound. Press play to join it again.	De zender stuurt geen geluid meer. Druk op afspelen om weer mee te luisteren.
+There is no sleep timer for this computer yet.	Voor deze computer is er nog geen slaaptimer.
+This computer can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Dat kan deze computer niet. Hij speelt radio, podcasts, Internet Archive en de nummers uit je bibliotheek.
+This computer can't play sound right now.	Deze computer kan nu geen geluid afspelen.
+This computer can't skip around inside a song or episode yet.	Deze computer kan nog niet binnen een nummer of aflevering spoelen.
+This computer plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Deze computer speelt het ene na het andere, op volgorde. Willekeurig en herhalen zijn voor Sonos-kamers.
+This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.	Deze computer speelt radio, podcasts, Internet Archive en de nummers uit je bibliotheek. Kies een speaker om een streamingdienst af te spelen.
+{n} of these can only play on Sonos speakers and were left out.	{n} hiervan spelen alleen op Sonos-speakers en zijn weggelaten.
+“{title}” uses a kind of stream (HLS) that this computer can't play yet. Try another station.	‘{title}’ gebruikt een soort stream (HLS) die deze computer nog niet kan afspelen. Probeer een andere zender.
+Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change.	Speelt radio, podcasts, het Internet Archive en de nummers van je computer. Muziekdiensten zoals Spotify spelen alleen op je Sonos-speakers. Het gebruikt het eigen volume van deze computer, en radioadressen worden eerst via een beveiligde verbinding geprobeerd. Dit is experimenteel en kan veranderen.
+Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers.	Afspelen op deze computer: alleen radio, podcasts, het Internet Archive en de nummers van je computer kunnen hier spelen. Al het andere speelt op je Sonos-speakers.
 Hide room volumes	Kamervolumes verbergen
 Show room volumes	Kamervolumes tonen
 Phone	Telefoon
 Share my music with Roomtone on my phone	Mijn muziek delen met Roomtone op mijn telefoon
 Lets Roomtone on your phone browse, search and play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask, and those apps can see the song, artist and album names in the folders Roomtone reads. Only those folders are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Laat Roomtone op je telefoon de nummers in de muziekmappen van deze computer doorbladeren, doorzoeken en afspelen, ook nummers die de speakers daaruit via het netwerk lezen. Zolang dit aan staat, meldt deze computer zich op je thuisnetwerk en antwoordt hij apps daar die erom vragen, en die apps kunnen de namen van nummers, artiesten en albums in de mappen zien die Roomtone leest. Alleen die mappen worden gedeeld, alleen op je thuisnetwerk en alleen met apps die erom vragen. Er wordt niets via internet verstuurd en er wordt niets anders op deze computer gedeeld. Standaard uit.
+PLACES	PLAATSEN

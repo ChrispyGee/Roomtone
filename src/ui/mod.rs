@@ -146,6 +146,8 @@ pub struct App {
     connections_asked: bool,
     merged_source: usize,
     current_group: Option<String>,
+    /// This computer is the place to play (so speaker-only music is dimmed).
+    local_target: bool,
     /// Saved favorites this frame: (address, favorite id) on the speakers, and ids kept in the app.
     speaker_favs: Vec<(String, String)>,
     app_favs: std::collections::HashSet<String>,
@@ -235,6 +237,17 @@ impl App {
         };
         theme::apply(&cc.egui_ctx);
         let backend = Backend::start(window_waker(&cc.egui_ctx), demo);
+        // For pictures of the experimental "This computer" room without changing the saved settings.
+        if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            backend.lock().config.local_play = true;
+        }
+        #[cfg(feature = "local-audio")]
+        if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
+            // Pictures never make a sound.
+            backend.set_local_output(&window_waker(&cc.egui_ctx), std::sync::Arc::new(crate::local_audio::Silent::default()));
+        } else {
+            crate::local_audio::install(&backend, &window_waker(&cc.egui_ctx));
+        }
         // Picture checks mustn't take the assistant link's port from a running copy.
         if shot.is_none() {
             crate::mcp::start_http(crate::mcp::Mcp::new(backend.clone()), window_waker(&cc.egui_ctx));
@@ -313,6 +326,7 @@ impl App {
             connections_asked: false,
             merged_source: 0,
             current_group: None,
+            local_target: false,
             speaker_favs: vec![],
             app_favs: Default::default(),
             notes: vec![],
@@ -443,6 +457,12 @@ impl App {
                 };
                 self.open(&Item { id: id.clone(), title: id, is_container: true, parent_id, class, uri, ..Default::default() });
             }
+        }
+        // Test hook: pick This computer and start a station on it (ROOMTONE_TEST_LOCAL=play); it makes no sound.
+        if self.frame == 30 && std::env::var("ROOMTONE_TEST_LOCAL").is_ok_and(|v| v == "play") {
+            let station = crate::sources::radio::station_item("Jazz Late Night", "http://stream.example.com/jazz.mp3", "", "Jazz", None, "radio");
+            self.backend.lock().selected_group = Some(crate::local_play::GROUP_ID.into());
+            self.backend.send(Cmd::PlayItem(crate::local_play::GROUP_ID.into(), station, crate::net::speaker::PlayHow::Now));
         }
         // Test hook: show the queue, with song N playing (ROOMTONE_TEST_QUEUE=4).
         if self.frame == 10 {
@@ -804,6 +824,21 @@ impl App {
             });
         }
 
+        // Places to play that are not speaker systems (This computer; more kinds can join the list in
+        // `AppState::places`). They stay here whichever system is shown.
+        let places = s.places();
+        if !places.is_empty() {
+            ui.add_space(14.0);
+            ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
+            ui.add_space(4.0);
+            for p in &places {
+                let active = s.selected_group.as_deref() == Some(p.group_id.as_str());
+                if place_item(ui, p, active).clicked() {
+                    self.select = Some(p.group_id.clone());
+                }
+            }
+        }
+
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let (dot, text) = match s.phase {
                 Phase::Searching => (TEXT_DIM(), t!("Looking for speakers…").to_string()),
@@ -855,6 +890,16 @@ impl App {
         ui.add_space(10.0);
         if self.right_tab == 0 {
             egui::ScrollArea::vertical().id_salt("rooms_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                // The picked place (This computer) has the same card as a room, above the rooms, so its
+                // volume, mute and play button are at hand. It is not one of this system's rooms.
+                if let Some(place) = s.selected_place() {
+                    if let Some((ph, pg)) = s.find_group(&place.group_id) {
+                        ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
+                        ui.add_space(4.0);
+                        self.room_card(ui, s, ph, pg, true, None);
+                        ui.add_space(14.0);
+                    }
+                }
                 let shown = h.ordered_groups(&s.config.room_order);
                 let last = shown.len().saturating_sub(1);
                 for (i, g) in shown.iter().enumerate() {
@@ -909,6 +954,7 @@ impl App {
             .stroke(if selected { Stroke::new(1.5_f32, ACCENT().gamma_multiply(0.8)) } else { Stroke::NONE })
             .inner_margin(12.0);
         let mut inner_hot = false;
+        let is_local = crate::local_play::is_local(&g.id);
         let resp = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -925,7 +971,9 @@ impl App {
                     let w = ui.available_width() - if arrange.is_some() { 84.0 } else { 44.0 };
                     ui.add_space(3.0);
                     clipped_label(ui, &h.group_name(g), 15.0, TEXT(), w, true);
-                    let line = if g.now.is_empty() {
+                    let line = if g.now.is_empty() && is_local {
+                        t!("This computer's speakers").to_string()
+                    } else if g.now.is_empty() {
                         t!("Nothing playing").to_string()
                     } else if g.now.artist.is_empty() {
                         g.now.title.clone()
@@ -988,10 +1036,12 @@ impl App {
                     self.send(Cmd::GroupVolume(g.id.clone(), (v * 100.0).round() as u8));
                 }
                 ui.label(RichText::new(format!("{}", (v * 100.0).round() as u8)).size(12.0).color(TEXT_DIM()));
-                let gb = icon_button(ui, Icon::Rooms, 16.0, TEXT_DIM()).on_hover_text(t!("Group rooms"));
-                inner_hot |= gb.hovered();
-                if gb.clicked() {
-                    self.group_editor = Some((g.id.clone(), g.members.clone()));
+                if !is_local {
+                    let gb = icon_button(ui, Icon::Rooms, 16.0, TEXT_DIM()).on_hover_text(t!("Group rooms"));
+                    inner_hot |= gb.hovered();
+                    if gb.clicked() {
+                        self.group_editor = Some((g.id.clone(), g.members.clone()));
+                    }
                 }
                 if g.members.len() > 1 {
                     let open = self.rooms_open.contains(&g.id);
@@ -1039,7 +1089,7 @@ impl App {
         });
         let rect = resp.response.rect;
         // Right-click: move what is playing here to another room (any system).
-        if !g.now.is_empty() {
+        if !g.now.is_empty() && !is_local {
             let from = g.id.clone();
             resp.response.context_menu(|ui| {
                 ui.label(RichText::new(t!("Move the music to…")).color(TEXT_DIM()).size(12.0));
@@ -1073,7 +1123,7 @@ impl App {
         // A press that then moves becomes a drag (see `rooms_drag`); not while arranging. (Not
         // `card.hovered()`: egui says a card isn't hovered while the button is held down, but the
         // pointer is still over it.)
-        if !inner_hot && arrange.is_none() && card.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
+        if !inner_hot && arrange.is_none() && !is_local && card.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
             self.press_card = ui.input(|i| i.pointer.press_origin()).map(|p| (g.id.clone(), p));
         }
         if std::env::var_os("ROOMTONE_TEST_DRAG").is_some() {
@@ -1081,7 +1131,7 @@ impl App {
             self.test_cards.push((g.id.clone(), rect.center()));
         }
         // Dragging another room over this one: it is where that room would join.
-        if self.drag_room.as_deref().is_some_and(|d| d != g.id) && ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| rect.contains(p)) {
+        if !is_local && self.drag_room.as_deref().is_some_and(|d| d != g.id) && ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| rect.contains(p)) {
             self.drop_over = Some(g.id.clone());
             ui.painter().rect_stroke(rect, 16.0, Stroke::new(2.5_f32, ACCENT()), egui::StrokeKind::Inside);
         }
@@ -2588,6 +2638,7 @@ impl eframe::App for App {
             }
             self.subscribed = s.config.podcasts.iter().map(|p| p.feed.clone()).collect();
             self.current_group = s.selected_group.clone();
+            self.local_target = s.local_target();
             self.speaker_favs = match s.browse.get("FV:2") {
                 Some(Browse::Ready(v)) => v.iter().filter(|f| !f.uri.is_empty()).map(|f| (f.uri.clone(), f.id.clone())).collect(),
                 _ => vec![],
@@ -2649,6 +2700,32 @@ fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> egui::R
     let color = if active { TEXT() } else { TEXT_DIM() };
     paint_icon(ui.painter(), Rect::from_min_size(rect.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), icon, if active { ACCENT() } else { color });
     ui.painter().text(pos2(rect.min.x + 44.0, rect.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(14.5), color);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A sidebar entry for a place to play (not a speaker system): a badge, its name, and what it is doing.
+fn place_item(ui: &mut egui::Ui, place: &Place, active: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
+    let name = format!("{}. {}", place.name, place.line);
+    resp.widget_info(move || egui::WidgetInfo::selected(egui::Role::Button, true, active, name.clone()));
+    focus_ring(ui, &resp, rect, 10.0);
+    if active {
+        ui.painter().rect_filled(rect, 10.0, SURFACE_HI());
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, 10.0, SURFACE());
+    }
+    let badge = Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(28.0, 28.0));
+    ui.painter().rect_filled(badge, 8.0, ACCENT().gamma_multiply(if active { 0.9 } else { 0.25 }));
+    let icon = match place.kind {
+        PlaceKind::Computer => Icon::Speaker,
+    };
+    paint_icon(ui.painter(), Rect::from_center_size(badge.center(), vec2(16.0, 16.0)), icon, if active { Color32::BLACK } else { ACCENT() });
+    let w = rect.width() - 48.0 - 22.0;
+    paint_text(ui, pos2(rect.min.x + 48.0, rect.min.y + 8.0), &place.name, 14.0, if active { TEXT() } else { TEXT_DIM() }, w);
+    paint_text(ui, pos2(rect.min.x + 48.0, rect.min.y + 26.0), &place.line, 11.5, TEXT_FAINT(), w);
+    if place.playing {
+        ui.painter().circle_filled(pos2(rect.max.x - 12.0, rect.center().y), 3.5, GOOD());
+    }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

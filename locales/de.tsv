@@ -1080,8 +1080,32 @@ Name this system	System benennen
 Only you see this name, on this device. Nothing is changed on the speakers. Leave it empty to go back to S1 or S2.	Nur du siehst diesen Namen, auf diesem Gerät. An den Lautsprechern wird nichts geändert. Lass das Feld leer, um zu S1 oder S2 zurückzukehren.
 Rename this system…	System umbenennen…
 That system isn't here any more.	Dieses System ist nicht mehr da.
+Add This computer as a place to play	Diesen Computer als Wiedergabeort hinzufügen
+Couldn't play “{title}” on this computer: {error}	„{title}“ konnte auf diesem Computer nicht abgespielt werden: {error}
+Music can't be moved to or from this computer yet.	Musik lässt sich noch nicht auf diesen Computer oder von ihm weg verschieben.
+Nothing to play.	Nichts zum Abspielen.
+Pick something to play on this computer first.	Wähle zuerst etwas aus, das auf diesem Computer spielen soll.
+Play on this computer	Auf diesem Computer wiedergeben
+Playing on this computer is switched off. Turn it on in Settings.	Die Wiedergabe auf diesem Computer ist ausgeschaltet. Schalte sie in den Einstellungen ein.
+Plays on Sonos speakers only	Spielt nur auf Sonos-Lautsprechern
+This computer's speakers	Lautsprecher dieses Computers
+That is the first one in the list.	Das ist der erste Eintrag in der Liste.
+That song isn't in the list any more.	Dieser Titel steht nicht mehr in der Liste.
+That was the last one in the list.	Das war der letzte Eintrag in der Liste.
+The station stopped sending sound. Press play to join it again.	Der Sender sendet keinen Ton mehr. Drücke Wiedergabe, um wieder einzusteigen.
+There is no sleep timer for this computer yet.	Für diesen Computer gibt es noch keinen Schlaf-Timer.
+This computer can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Das kann dieser Computer nicht. Er spielt Radio, Podcasts, das Internet Archive und die Titel deiner Bibliothek.
+This computer can't play sound right now.	Dieser Computer kann gerade keinen Ton wiedergeben.
+This computer can't skip around inside a song or episode yet.	Dieser Computer kann noch nicht innerhalb eines Titels oder einer Folge springen.
+This computer plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Dieser Computer spielt eins nach dem anderen, der Reihe nach. Zufall und Wiederholen gibt es für Sonos-Räume.
+This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.	Dieser Computer spielt Radio, Podcasts, das Internet Archive und die Titel deiner Bibliothek. Wähle einen Lautsprecher, um einen Streamingdienst abzuspielen.
+{n} of these can only play on Sonos speakers and were left out.	{n} davon spielen nur auf Sonos-Lautsprechern und wurden weggelassen.
+“{title}” uses a kind of stream (HLS) that this computer can't play yet. Try another station.	„{title}“ nutzt eine Art von Stream (HLS), die dieser Computer noch nicht abspielen kann. Versuche einen anderen Sender.
+Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change.	Spielt Radio, Podcasts, das Internet Archive und die Titel deines Computers. Musikdienste wie Spotify spielen nur auf deinen Sonos-Lautsprechern. Es nutzt die eigene Lautstärke dieses Computers, und Radio-Adressen werden zuerst über eine sichere Verbindung versucht. Das ist experimentell und kann sich ändern.
+Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers.	Wiedergabe auf diesem Computer: Nur Radio, Podcasts, das Internet Archive und die Titel deines Computers können hier spielen. Alles andere spielt auf deinen Sonos-Lautsprechern.
 Hide room volumes	Raumlautstärken ausblenden
 Show room volumes	Raumlautstärken anzeigen
 Phone	Telefon
 Share my music with Roomtone on my phone	Meine Musik mit Roomtone auf meinem Telefon teilen
 Lets Roomtone on your phone browse, search and play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask, and those apps can see the song, artist and album names in the folders Roomtone reads. Only those folders are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Lässt Roomtone auf deinem Telefon Songs aus den Musikordnern dieses Computers durchsuchen und abspielen, auch Songs, die die Lautsprecher darüber im Netzwerk lesen. Solange das eingeschaltet ist, meldet sich dieser Computer in deinem Heimnetz und beantwortet Anfragen von Apps dort, und diese Apps können die Song-, Interpreten- und Albumnamen in den Ordnern sehen, die Roomtone liest. Geteilt werden nur diese Ordner, nur in deinem Heimnetz und nur an Apps, die fragen. Nichts wird über das Internet gesendet, und sonst wird nichts auf diesem Computer geteilt. Standardmäßig aus.
+PLACES	ORTE

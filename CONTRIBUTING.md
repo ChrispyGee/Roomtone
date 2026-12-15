@@ -27,7 +27,7 @@ cargo test --workspace
 On Linux you need the desktop development packages first, for example on Debian or Ubuntu:
 
 ```sh
-sudo apt install libxkbcommon-dev libgtk-3-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev
+sudo apt install libxkbcommon-dev libgtk-3-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev libasound2-dev
 ```
 
 Read [SPEC.md](SPEC.md) (what the app does) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how the code fits together) before larger changes.
