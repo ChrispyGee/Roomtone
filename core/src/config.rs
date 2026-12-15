@@ -541,6 +541,11 @@ pub struct Config {
     /// network (experimental; off until switched on). Each device appears as a room.
     #[serde(default)]
     pub cast_play: bool,
+    /// Show music that can't play on the chosen place too. Off (the default): while the place to
+    /// play is This computer or a Cast device, lists and searches show only what can play there.
+    /// Sonos rooms always show everything.
+    #[serde(default)]
+    pub show_everything: bool,
     /// How much the volume keyboard shortcut (Ctrl or Cmd with the up and down arrows) changes the
     /// volume: 1, 2, 5 or 10.
     #[serde(default = "default_volume_step")]
@@ -622,6 +627,7 @@ impl Default for Config {
             look_up_years: false,
             local_play: false,
             cast_play: false,
+            show_everything: false,
             volume_step: 5,
             show_alarms: None,
             show_scenes: None,

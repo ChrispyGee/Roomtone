@@ -276,6 +276,7 @@ Complete `config.json`, with every field at its default (the access key is made 
 | `share_music` | true/false | `false` | Let the phone apps play songs from the music folders: announce this computer on the home network and answer their questions. |
 | `show_lyrics` | true/false | `false` | Experimental: show lyrics on Now Playing, fetched from lrclib.net. |
 | `local_play` | true/false | `false` | Experimental: add a *This computer* place (in the sidebar) that plays radio, podcasts, Internet Archive items and library songs through this computer's own speakers. |
+| `show_everything` | true/false | `false` | While This computer or a Cast device is the place to play, lists and searches show only what can play there; `true` shows everything (what only a Sonos speaker can play is marked *Plays on Sonos speakers only*). Sonos rooms always show everything. |
 | `probe_streams` | true/false | `false` | Experimental: show the bitrate and sample rate of an internet stream, or an average bitrate for a podcast episode, in Now Playing › Technical details, read from its own reply headers. |
 | `show_alarms` | true/false | not set (off) | Show the Alarms page in the sidebar. |
 | `show_scenes` | true/false | not set (on only if you already have scenes) | Show the Scenes page and its Home shortcuts. |
