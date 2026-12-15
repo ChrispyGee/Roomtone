@@ -3314,6 +3314,7 @@ dependencies = [
  "lofty",
  "mdns-sd",
  "roxmltree",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",

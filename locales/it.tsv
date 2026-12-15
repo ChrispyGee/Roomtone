@@ -1108,3 +1108,35 @@ Show room volumes	Mostra i volumi delle stanze
 Phone	Telefono
 Share my music with Roomtone on my phone	Condividi la mia musica con Roomtone sul mio telefono
 Lets Roomtone on your phone play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask. Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Permette a Roomtone sul tuo telefono di riprodurre i brani delle cartelle musicali di questo computer, compresi quelli che gli altoparlanti leggono da lì tramite la rete. Finché è attivo, questo computer si annuncia sulla tua rete domestica e risponde alle app che lo chiedono. Si condividono solo i brani delle cartelle che Roomtone legge, solo sulla tua rete domestica e solo con le app che li richiedono. Non viene inviato nulla via internet e non viene condiviso nient'altro su questo computer. Disattivato per impostazione predefinita.
+A Cast device can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Un dispositivo Cast non può farlo. Riproduce radio, podcast, Internet Archive e i brani della tua libreria.
+A Cast device plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Un dispositivo Cast riproduce una cosa dopo l'altra, in ordine. Casuale e ripeti sono solo per le stanze Sonos.
+Add Cast devices as places to play	Aggiungi i dispositivi Cast come posti dove riprodurre
+Can't skip around in that.	Non si può scorrere all'interno di questo contenuto.
+Couldn't look for Cast devices: {error}	Impossibile cercare dispositivi Cast: {error}
+Couldn't play “{title}” on that device: {error}	Impossibile riprodurre «{title}» su quel dispositivo: {error}
+Couldn't reach {name}: {error}	Impossibile raggiungere {name}: {error}
+Downstairs speakers	Altoparlanti al piano di sotto
+Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change.	Trova i Chromecast e gli altoparlanti Google Home e Nest della tua rete domestica e vi riproduce radio, podcast, Internet Archive e i brani del tuo computer. I servizi musicali come Spotify si riproducono solo sugli altoparlanti Sonos. Roomtone contatta un dispositivo solo quando lo scegli e premi riproduci, e non ne cambia mai il volume da solo. È sperimentale e può cambiare.
+Found: {names}	Trovati: {names}
+Kitchen display	Display della cucina
+Looking for Cast devices on your network…	Ricerca di dispositivi Cast sulla tua rete…
+Music can't be moved to or from a Cast device yet.	La musica non può ancora essere spostata verso o da un dispositivo Cast.
+Nothing is loaded on {name} right now.	Al momento non c'è nulla caricato su {name}.
+Pick something to play on this device first.	Scegli prima qualcosa da riprodurre su questo dispositivo.
+Play on Cast devices	Riproduci su dispositivi Cast
+Playing on Cast devices is switched off, or that device isn't on the network right now.	La riproduzione sui dispositivi Cast è disattivata, oppure quel dispositivo non è in rete in questo momento.
+Playing on Cast devices isn't available in this version of Roomtone.	La riproduzione sui dispositivi Cast non è disponibile in questa versione di Roomtone.
+Start something on this device first.	Avvia prima qualcosa su questo dispositivo.
+Study speaker	Altoparlante dello studio
+That Cast device isn't on the network right now.	Quel dispositivo Cast non è in rete in questo momento.
+The connection to {name} was lost.	La connessione con {name} è stata persa.
+There is no sleep timer for Cast devices yet.	Non c'è ancora un timer di spegnimento per i dispositivi Cast.
+{name} couldn't do that ({why}).	{name} non ha potuto farlo ({why}).
+{name} couldn't play it: {why}.	{name} non ha potuto riprodurlo: {why}.
+{name} didn't answer.	{name} non ha risposto.
+{name} didn't start its player.	{name} non ha avviato il suo lettore.
+{name} isn't on your home network, so Roomtone won't connect to it.	{name} non è sulla tua rete domestica, quindi Roomtone non si collegherà.
+{name} stopped because it couldn't keep playing this.	{name} si è fermato perché non poteva continuare a riprodurre questo.
+{name} stopped playing. Something else may have started on it.	{name} ha smesso di riprodurre. Forse qualcos'altro è partito su di esso.
+{name} wouldn't start its player ({why}).	{name} non ha voluto avviare il suo lettore ({why}).
+“{title}” is only reachable from this computer, so a Cast device can't fetch it.	«{title}» è raggiungibile solo da questo computer, quindi un dispositivo Cast non può recuperarlo.

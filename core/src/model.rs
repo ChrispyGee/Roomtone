@@ -795,6 +795,15 @@ pub struct AppState {
     pub local_available: bool,
     /// What the computer is playing and the list it is working through (see `local_play`).
     pub local_play: crate::local_play::Playing,
+    /// Google Cast devices found on the home network, as a pseudo-system of one room each, while
+    /// the experimental *Play on Cast devices* switch is on (see `cast_play`). Not in `households`.
+    pub cast: Option<Household>,
+    /// The program has a way to talk to Cast devices (so the switch is worth showing).
+    pub cast_available: bool,
+    /// The Cast devices last found (what `cast` is built from).
+    pub cast_devices: Vec<crate::cast::Device>,
+    /// What each Cast device is playing and the list it works through, by room id.
+    pub cast_play: HashMap<String, crate::local_play::Playing>,
     pub browse: HashMap<String, Browse>,
     pub alarms: Option<Vec<Alarm>>,
     /// The system's alarms can't ring because it has no time zone set (read when alarms load).
@@ -966,6 +975,10 @@ impl Default for AppState {
             local: None,
             local_available: false,
             local_play: Default::default(),
+            cast: None,
+            cast_available: false,
+            cast_devices: vec![],
+            cast_play: Default::default(),
             browse: HashMap::new(),
             alarms: None,
             alarms_zone_unset: false,
@@ -1093,16 +1106,16 @@ impl AppState {
         self.households.get(self.active)
     }
     pub fn find_group(&self, gid: &str) -> Option<(&Household, &Group)> {
-        self.households.iter().chain(self.local.as_ref()).find_map(|h| h.groups.iter().find(|g| g.id == gid).map(|g| (h, g)))
+        self.households.iter().chain(self.local.as_ref()).chain(self.cast.as_ref()).find_map(|h| h.groups.iter().find(|g| g.id == gid).map(|g| (h, g)))
     }
     pub fn group_mut(&mut self, gid: &str) -> Option<&mut Group> {
-        self.households.iter_mut().chain(self.local.as_mut()).find_map(|h| h.groups.iter_mut().find(|g| g.id == gid))
+        self.households.iter_mut().chain(self.local.as_mut()).chain(self.cast.as_mut()).find_map(|h| h.groups.iter_mut().find(|g| g.id == gid))
     }
     pub fn find_room(&self, uuid: &str) -> Option<(&Household, &Room)> {
-        self.households.iter().chain(self.local.as_ref()).find_map(|h| h.room(uuid).map(|r| (h, r)))
+        self.households.iter().chain(self.local.as_ref()).chain(self.cast.as_ref()).find_map(|h| h.room(uuid).map(|r| (h, r)))
     }
     pub fn room_mut(&mut self, uuid: &str) -> Option<&mut Room> {
-        self.households.iter_mut().chain(self.local.as_mut()).find_map(|h| h.room_mut(uuid))
+        self.households.iter_mut().chain(self.local.as_mut()).chain(self.cast.as_mut()).find_map(|h| h.room_mut(uuid))
     }
     /// The group in another system that follows this one, or the one it follows.
     pub fn linked_with(&self, gid: &str) -> Option<&str> {
@@ -1179,7 +1192,11 @@ impl AppState {
             self.selected_group = None;
             return;
         };
-        let valid = self.selected_group.as_ref().is_some_and(|s| h.groups.iter().any(|g| &g.id == s) || (self.local.is_some() && crate::local_play::is_local(s)));
+        let valid = self.selected_group.as_ref().is_some_and(|s| {
+            h.groups.iter().any(|g| &g.id == s)
+                || (self.local.is_some() && crate::local_play::is_local(s))
+                || (self.cast.is_some() && crate::cast_play::is_cast(s) && self.find_group(s).is_some())
+        });
         if !valid {
             let pick = h.groups.iter().find(|g| g.now.transport == Transport::Playing).or(h.groups.first());
             self.selected_group = pick.map(|g| g.id.clone());

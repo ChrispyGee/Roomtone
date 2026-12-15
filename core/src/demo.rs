@@ -587,6 +587,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
         | Cmd::LookUpYears(_)
         | Cmd::SetProbeStreams(_)
         | Cmd::SetLocalPlay(_)
+        | Cmd::SetCastPlay(_)
         | Cmd::ProbeStream(_)
         | Cmd::SetVolumeStep(_)
         | Cmd::SetFeature(..)
