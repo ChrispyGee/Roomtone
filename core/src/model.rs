@@ -787,6 +787,8 @@ pub struct Toast {
 pub enum PlaceKind {
     /// This computer's own speakers (see `local_play`).
     Computer,
+    /// A Google Cast device on the home network (see `cast_play`).
+    Cast,
 }
 
 /// A place to play that is not a speaker system: one position, one queue, whichever system is shown.
@@ -1199,7 +1201,23 @@ impl AppState {
                 out.push(Place { kind: PlaceKind::Computer, group_id: g.id.clone(), name: h.group_name(g), line, playing: g.now.transport == Transport::Playing });
             }
         }
+        if let Some(h) = &self.cast {
+            for g in &h.groups {
+                let line = if g.now.is_empty() {
+                    h.room(&g.coordinator).map(|r| r.model.clone()).filter(|m| !m.is_empty()).unwrap_or_else(|| crate::t!("Cast device").to_string())
+                } else if g.now.artist.is_empty() {
+                    g.now.title.clone()
+                } else {
+                    format!("{} · {}", g.now.title, g.now.artist)
+                };
+                out.push(Place { kind: PlaceKind::Cast, group_id: g.id.clone(), name: h.group_name(g), line, playing: g.now.transport == Transport::Playing });
+            }
+        }
         out
+    }
+    /// Is a Cast device the one picked to play on?
+    pub fn cast_target(&self) -> bool {
+        self.cast.is_some() && self.selected_group.as_deref().is_some_and(crate::cast_play::is_cast)
     }
     /// Is the selected room one of the places (not a room of a speaker system)?
     pub fn selected_place(&self) -> Option<Place> {
@@ -1425,6 +1443,25 @@ mod unit {
         assert_eq!(s.linked_with("A"), Some("Z"));
         assert_eq!(s.linked_with("Z"), Some("A"));
         assert_eq!(s.linked_with("CCC"), None);
+    }
+
+    #[test]
+    fn cast_devices_are_places_and_stay_picked_whichever_system_is_shown() {
+        let mut s = AppState::default();
+        s.config.cast_play = true;
+        s.cast_available = true;
+        s.phase = Phase::Demo;
+        crate::cast_play::refresh(&mut s);
+        let places = s.places();
+        assert_eq!(places.len(), 3);
+        assert!(places.iter().all(|p| p.kind == PlaceKind::Cast && crate::cast_play::is_cast(&p.group_id)));
+        assert_eq!(places[1].line, "Google Nest Mini");
+        assert!(!s.cast_target());
+        s.selected_group = Some(places[1].group_id.clone());
+        assert!(s.cast_target() && !s.local_target());
+        assert_eq!(s.selected_place().map(|p| p.kind), Some(PlaceKind::Cast));
+        s.ensure_selection();
+        assert_eq!(s.selected_group.as_deref(), Some(places[1].group_id.as_str()), "kept with no system shown");
     }
 
     #[test]
