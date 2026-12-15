@@ -1870,6 +1870,9 @@ mod unit {
             s.config.mcp.allow_updates = false;
             s.config.mcp.allow_files = false;
             s.config.mcp.files_folder = String::new();
+            // Nor may a Cast test's switch have been saved there: it is off unless a test turns it on.
+            s.config.cast_play = false;
+            crate::cast_play::refresh(&mut s);
         }
         Mcp::new(b)
     }
