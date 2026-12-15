@@ -1141,3 +1141,4 @@ There is no sleep timer for Cast devices yet.	Todavía no hay temporizador de ap
 {name} wouldn't start its player ({why}).	{name} no quiso iniciar su reproductor ({why}).
 “{title}” is only reachable from this computer, so a Cast device can't fetch it.	«{title}» solo es accesible desde este ordenador, así que un dispositivo Cast no puede obtenerlo.
 Playing from another app	Reproduciendo desde otra app
+PLACES	LUGARES

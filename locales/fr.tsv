@@ -1141,3 +1141,4 @@ There is no sleep timer for Cast devices yet.	Il n'y a pas encore de minuterie d
 {name} wouldn't start its player ({why}).	{name} n'a pas voulu démarrer son lecteur ({why}).
 “{title}” is only reachable from this computer, so a Cast device can't fetch it.	« {title} » n'est accessible que depuis cet ordinateur, un appareil Cast ne peut donc pas le récupérer.
 Playing from another app	Lecture depuis une autre appli
+PLACES	LIEUX

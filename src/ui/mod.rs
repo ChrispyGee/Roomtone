@@ -835,6 +835,21 @@ impl App {
             });
         }
 
+        // Places to play that are not speaker systems (This computer; more kinds can join the list in
+        // `AppState::places`). They stay here whichever system is shown.
+        let places = s.places();
+        if !places.is_empty() {
+            ui.add_space(14.0);
+            ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
+            ui.add_space(4.0);
+            for p in &places {
+                let active = s.selected_group.as_deref() == Some(p.group_id.as_str());
+                if place_item(ui, p, active).clicked() {
+                    self.select = Some(p.group_id.clone());
+                }
+            }
+        }
+
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let (dot, text) = match s.phase {
                 Phase::Searching => (TEXT_DIM(), t!("Looking for speakers…").to_string()),
@@ -886,6 +901,16 @@ impl App {
         ui.add_space(10.0);
         if self.right_tab == 0 {
             egui::ScrollArea::vertical().id_salt("rooms_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                // The picked place (This computer) has the same card as a room, above the rooms, so its
+                // volume, mute and play button are at hand. It is not one of this system's rooms.
+                if let Some(place) = s.selected_place() {
+                    if let Some((ph, pg)) = s.find_group(&place.group_id) {
+                        ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
+                        ui.add_space(4.0);
+                        self.room_card(ui, s, ph, pg, true, None);
+                        ui.add_space(14.0);
+                    }
+                }
                 let shown = h.ordered_groups(&s.config.room_order);
                 let last = shown.len().saturating_sub(1);
                 for (i, g) in shown.iter().enumerate() {
@@ -893,14 +918,6 @@ impl App {
                     let arrange = self.arranging.then_some((i > 0, i < last));
                     self.room_card(ui, s, h, g, selected, arrange);
                     ui.add_space(8.0);
-                }
-                // The computer's own room (experimental): always last, never groupable or draggable.
-                if let Some(lh) = &s.local {
-                    for g in &lh.groups {
-                        let selected = s.selected_group.as_deref() == Some(g.id.as_str());
-                        self.room_card(ui, s, lh, g, selected, None);
-                        ui.add_space(8.0);
-                    }
                 }
                 self.rooms_drag(ui, h, &shown);
                 ui.add_space(4.0);
@@ -2694,6 +2711,32 @@ fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> egui::R
     let color = if active { TEXT() } else { TEXT_DIM() };
     paint_icon(ui.painter(), Rect::from_min_size(rect.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), icon, if active { ACCENT() } else { color });
     ui.painter().text(pos2(rect.min.x + 44.0, rect.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(14.5), color);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A sidebar entry for a place to play (not a speaker system): a badge, its name, and what it is doing.
+fn place_item(ui: &mut egui::Ui, place: &Place, active: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
+    let name = format!("{}. {}", place.name, place.line);
+    resp.widget_info(move || egui::WidgetInfo::selected(egui::Role::Button, true, active, name.clone()));
+    focus_ring(ui, &resp, rect, 10.0);
+    if active {
+        ui.painter().rect_filled(rect, 10.0, SURFACE_HI());
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, 10.0, SURFACE());
+    }
+    let badge = Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(28.0, 28.0));
+    ui.painter().rect_filled(badge, 8.0, ACCENT().gamma_multiply(if active { 0.9 } else { 0.25 }));
+    let icon = match place.kind {
+        PlaceKind::Computer => Icon::Speaker,
+    };
+    paint_icon(ui.painter(), Rect::from_center_size(badge.center(), vec2(16.0, 16.0)), icon, if active { Color32::BLACK } else { ACCENT() });
+    let w = rect.width() - 48.0 - 22.0;
+    paint_text(ui, pos2(rect.min.x + 48.0, rect.min.y + 8.0), &place.name, 14.0, if active { TEXT() } else { TEXT_DIM() }, w);
+    paint_text(ui, pos2(rect.min.x + 48.0, rect.min.y + 26.0), &place.line, 11.5, TEXT_FAINT(), w);
+    if place.playing {
+        ui.painter().circle_filled(pos2(rect.max.x - 12.0, rect.center().y), 3.5, GOOD());
+    }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
