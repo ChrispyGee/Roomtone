@@ -37,3 +37,7 @@ advertise = ["dep:mdns-sd"]
 # Play on Google Cast devices (Chromecast, Google Home and Nest speakers) from the desktop
 # (experimental). Phone builds leave it off: the Android app has its own Cast sender.
 cast = ["dep:mdns-sd", "dep:rustls"]
+
+[dev-dependencies]
+# Makes the throw-away certificate the fake Cast device uses in tests (never shipped).
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }

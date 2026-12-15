@@ -628,8 +628,10 @@ mod tests {
     /// `busy`: something is already playing on the device before anyone connects (a live station
     /// started by an earlier run, or by another app).
     fn fake_with(busy: bool) -> Fake {
-        let certs = vec![CertificateDer::from_pem_slice(include_bytes!("testdata/fake_receiver_cert.pem")).unwrap()];
-        let key = PrivateKeyDer::from_pem_slice(include_bytes!("testdata/fake_receiver_key.pem")).unwrap();
+        // A throw-away certificate made on the spot, as a real device makes its own.
+        let made = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let certs = vec![CertificateDer::from_pem_slice(made.cert.pem().as_bytes()).unwrap()];
+        let key = PrivateKeyDer::from_pem_slice(made.signing_key.serialize_pem().as_bytes()).unwrap();
         let cfg = Arc::new(
             ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
                 .with_safe_default_protocol_versions()
