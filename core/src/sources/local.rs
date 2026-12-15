@@ -751,6 +751,64 @@ fn query_of(path: &str) -> ShareQuery {
     q
 }
 
+/// How many entries one `/library` answer holds.
+const LIBRARY_PAGE: usize = 150;
+
+/// The part of an address from its first `/t/` or `/a/` on (the host is never sent to a phone).
+fn own_path(uri: &str, kind: &str) -> Option<String> {
+    uri.find(kind).map(|i| format!("{}?s=1", &uri[i..]))
+}
+
+/// A page of the library for a phone: what `browse` or `search` lists, minus the folder views (which
+/// would name places on the disk), as JSON with this server's own paths only.
+fn library_answer(path: &str) -> String {
+    let (mut id, mut query, mut offset) = (String::new(), None, 0usize);
+    for pair in path.split_once('?').map(|(_, q)| q).unwrap_or("").split('&') {
+        let Some((k, v)) = pair.split_once('=') else { continue };
+        let v = crate::m3u::percent_decode(v);
+        match k {
+            "id" => id = v,
+            "q" => query = Some(v),
+            "offset" => offset = v.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
+    let all: Vec<Item> = match query.filter(|q| !q.trim().is_empty()) {
+        Some(q) => search(q.trim()),
+        None => {
+            let id = if id.is_empty() { "LOCAL:ROOT".to_string() } else { id };
+            if id.contains("FOLDER") || !id.starts_with("LOCAL:") {
+                vec![]
+            } else {
+                browse(&id, &[]).into_iter().filter(|i| !i.id.contains("FOLDER")).collect()
+            }
+        }
+    };
+    let total = all.len();
+    let items: Vec<serde_json::Value> = all
+        .into_iter()
+        .skip(offset)
+        .take(LIBRARY_PAGE)
+        .map(|i| {
+            serde_json::json!({
+                "id": i.id,
+                "title": i.title,
+                "artist": i.artist,
+                "album": i.album,
+                "class": i.class,
+                "container": i.is_container,
+                "path": own_path(&i.uri, "/t/"),
+                "art": i.art.as_deref().and_then(|a| own_path(a, "/a/")),
+                "duration": i.duration,
+                "year": i.year,
+                "track_no": i.track_no,
+                "genre": i.genre,
+            })
+        })
+        .collect();
+    serde_json::json!({"items": items, "more": offset + LIBRARY_PAGE < total, "total": total}).to_string()
+}
+
 fn json_reply(stream: &mut TcpStream, body: &str, head_only: bool) -> std::io::Result<()> {
     write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len())?;
     if !head_only {
@@ -794,12 +852,15 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     let head_only = method == "HEAD";
     // Questions from the phone apps (see `sources::computer`): is this Roomtone, and which of its
     // songs is this share address? Only what the folders hold is ever named.
-    if (path == "/hello" || path.starts_with("/share?")) && !sharing() {
+    if (path == "/hello" || path.starts_with("/share?") || path.starts_with("/library")) && !sharing() {
         return sharing_off(&mut stream);
     }
     if path == "/hello" {
         let songs = lib().read().map(|l| l.tracks.len()).unwrap_or(0);
         return json_reply(&mut stream, &serde_json::json!({"roomtone": "library", "songs": songs}).to_string(), head_only);
+    }
+    if path == "/library" || path.starts_with("/library?") {
+        return json_reply(&mut stream, &library_answer(path), head_only);
     }
     if path.starts_with("/share?") {
         return json_reply(&mut stream, &share_answer(&query_of(path)), head_only);
@@ -967,6 +1028,7 @@ mod tests {
         };
         assert_eq!(status(&format!("http://127.0.0.1:{port}/hello")), 403);
         assert_eq!(status(&format!("http://127.0.0.1:{port}/share?u=x-file-cifs%3A%2F%2Fh%2FS%2Fa%2Fb.wav")), 403);
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/library")), 403, "the library listing is off too");
         assert_eq!(status(&songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}"))), 200, "a speaker's address works with sharing off");
         assert_eq!(status(&format!("{}?s=1", songs[0].uri.replace(&base, &format!("http://127.0.0.1:{port}")))), 403, "a phone's address does not");
         super::set_sharing(true);
@@ -988,6 +1050,20 @@ mod tests {
         assert!(found.url.starts_with(&format!("http://127.0.0.1:{port}/t/")), "{}", found.url);
         assert_eq!(crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap(), 1);
         assert_eq!(status(&format!("http://127.0.0.1:{port}{}", hit["path"].as_str().unwrap())), 200, "the phone's address plays while sharing is on");
+        // The library listing: the top level has no folders; artists, albums and songs rebuild on the chosen computer; a search works.
+        let me = format!("127.0.0.1:{port}");
+        let top = crate::sources::computer::library(&me, "", "").unwrap();
+        let names: Vec<&str> = top.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(names, ["Artists", "Albums", "Songs", "Genres"], "no Folders view: it would name places on the disk");
+        let songs_list = crate::sources::computer::library(&me, "LOCAL:TRACKS", "").unwrap();
+        assert!(!songs_list.is_empty() && songs_list.iter().all(|i| i.uri.starts_with(&format!("http://{me}/t/")) && i.uri.ends_with("?s=1")), "{songs_list:?}");
+        assert!(crate::sources::computer::library(&me, "LOCAL:FOLDERS", "").is_err());
+        let found_by_search = crate::sources::computer::library(&me, "", "Test Song").unwrap();
+        assert!(found_by_search.iter().any(|i| i.title == "Test Song" && !i.is_container), "{found_by_search:?}");
+        assert!(crate::sources::local_address(songs_list.iter().find(|i| !i.is_container).unwrap()).is_ok(), "a listed song plays as it is");
+        assert_eq!(status(&format!("http://127.0.0.1:{port}/library?id=LOCAL%3AFOLDERS")), 200);
+        let raw: serde_json::Value = ureq::get(&format!("http://127.0.0.1:{port}/library?id=LOCAL%3AFOLDERS")).call().unwrap().into_json().unwrap();
+        assert_eq!(raw["items"].as_array().unwrap().len(), 0, "folders are never listed");
         super::set_sharing(false);
         let off = crate::sources::computer::check(&format!("127.0.0.1:{port}")).unwrap_err();
         assert!(off.contains("Sharing is off"), "{off}");

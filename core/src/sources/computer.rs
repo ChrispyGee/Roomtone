@@ -55,13 +55,78 @@ fn agent() -> ureq::Agent {
 }
 
 fn get_json(url: &str) -> Result<serde_json::Value, String> {
+    get_json_up_to(url, 64 * 1024)
+}
+
+fn get_json_up_to(url: &str, cap: u64) -> Result<serde_json::Value, String> {
     let resp = agent().get(url).call().map_err(|e| match e {
         ureq::Error::Status(403, _) => "Sharing is off on that computer. In Roomtone there, turn on “Share my music with Roomtone on my phone”.".to_string(),
+        ureq::Error::Status(404, _) => "That computer's Roomtone is too old for this. Update Roomtone there, then try again.".to_string(),
         _ => "Roomtone isn't answering on that computer. Open Roomtone there and check the address.".to_string(),
     })?;
     let mut body = String::new();
-    std::io::Read::read_to_string(&mut std::io::Read::take(resp.into_reader(), 64 * 1024), &mut body).map_err(|_| "The computer sent something unreadable.".to_string())?;
+    std::io::Read::read_to_string(&mut std::io::Read::take(resp.into_reader(), cap), &mut body).map_err(|_| "The computer sent something unreadable.".to_string())?;
     serde_json::from_str(&body).map_err(|_| "That isn't Roomtone's music server.".to_string())
+}
+
+/// The most songs, albums or artists one browse or search of a computer's library gathers.
+const LIBRARY_MAX: usize = 1500;
+
+/// What is at `id` in the computer's own library (`LOCAL:ROOT` when empty), or what matches `query`.
+/// Read-only. Every address in the answer is rebuilt on the chosen computer; a folder view or an id
+/// that isn't the library's own is dropped.
+pub fn library(typed: &str, id: &str, query: &str) -> Result<Vec<Item>, String> {
+    let addr = clean_address(typed)?;
+    let id = id.trim();
+    if !id.is_empty() && (!id.starts_with("LOCAL:") || id.contains("FOLDER") || id.len() > 400) {
+        return Err("That isn't a list on your computer.".into());
+    }
+    let mut out: Vec<Item> = vec![];
+    let mut offset = 0;
+    loop {
+        let url = if query.trim().is_empty() {
+            format!("http://{addr}/library?id={}&offset={offset}", encode(id))
+        } else {
+            format!("http://{addr}/library?q={}&offset={offset}", encode(query.trim()))
+        };
+        let v = get_json_up_to(&url, 256 * 1024)?;
+        let Some(list) = v["items"].as_array() else { return Err("That isn't Roomtone's music server.".into()) };
+        out.extend(list.iter().filter_map(|e| library_item(e, &addr)));
+        offset += list.len();
+        if !v["more"].as_bool().unwrap_or(false) || list.is_empty() || out.len() >= LIBRARY_MAX {
+            break;
+        }
+    }
+    out.truncate(LIBRARY_MAX);
+    Ok(out)
+}
+
+fn library_item(e: &serde_json::Value, addr: &str) -> Option<Item> {
+    let id = e["id"].as_str().filter(|i| i.starts_with("LOCAL:") && !i.contains("FOLDER") && i.len() <= 400)?;
+    let text = |k: &str| e[k].as_str().unwrap_or_default().chars().take(300).collect::<String>();
+    let container = e["container"].as_bool().unwrap_or(false);
+    let uri = if container { String::new() } else { format!("http://{addr}{}", e["path"].as_str().filter(|p| plain_path(p, "/t/"))?) };
+    let art = e["art"].as_str().filter(|p| plain_path(p, "/a/")).map(|p| format!("http://{addr}{p}"));
+    Some(Item {
+        id: id.to_string(),
+        title: text("title"),
+        artist: text("artist"),
+        album: text("album"),
+        class: if container {
+            Some(text("class")).filter(|c| c.starts_with("object.container") && c.len() < 80).unwrap_or_else(|| "object.container".into())
+        } else {
+            "object.item.audioItem.musicTrack".into()
+        },
+        uri,
+        art,
+        is_container: container,
+        duration: e["duration"].as_f64().unwrap_or(0.0).clamp(0.0, 86_400.0) as f32,
+        year: e["year"].as_u64().unwrap_or(0).min(3000) as u32,
+        track_no: e["track_no"].as_u64().unwrap_or(0).min(9999) as u32,
+        genre: text("genre"),
+        source: "local".into(),
+        ..Default::default()
+    })
 }
 
 /// Is Roomtone's music server answering at this address? Gives the number of songs it holds.
@@ -183,6 +248,30 @@ mod tests {
         assert_eq!(got.url, "http://10.0.0.5:52880/t/ab12.mp3", "the host is always the chosen computer");
         assert_eq!(got.art, None, "a picture address from elsewhere is dropped");
         assert_eq!(got.title, "B");
+    }
+
+    #[test]
+    fn a_library_listing_is_rebuilt_on_the_chosen_computer() {
+        let song = serde_json::json!({"id": "LOCAL:T/ab12", "title": "S", "artist": "A", "container": false, "path": "/t/ab12.mp3?s=1", "art": "http://evil.example/a/x", "duration": 61.0});
+        let got = library_item(&song, "10.0.0.5:52880").unwrap();
+        assert_eq!(got.uri, "http://10.0.0.5:52880/t/ab12.mp3?s=1");
+        assert_eq!(got.art, None, "a picture from elsewhere is dropped");
+        assert!(!got.is_container);
+        let hostile = serde_json::json!({"id": "LOCAL:T/ab12", "container": false, "path": "http://evil.example/t/a.mp3"});
+        assert!(library_item(&hostile, "10.0.0.5:52880").is_none());
+        let folder = serde_json::json!({"id": "LOCAL:FOLDER/Users/me", "container": true});
+        assert!(library_item(&folder, "10.0.0.5:52880").is_none(), "folder views are never taken");
+        let outside = serde_json::json!({"id": "A:ARTIST", "container": true});
+        assert!(library_item(&outside, "10.0.0.5:52880").is_none());
+        let album = serde_json::json!({"id": "LOCAL:ALBUM/x", "title": "Al", "container": true, "class": "object.container.album.musicAlbum", "art": "/a/ab12?s=1"});
+        let a = library_item(&album, "10.0.0.5:52880").unwrap();
+        assert!(a.is_container && a.uri.is_empty());
+        assert_eq!(a.class, "object.container.album.musicAlbum", "an album stays an album, so the phone can show it as one");
+        let odd = serde_json::json!({"id": "LOCAL:ALBUM/x", "container": true, "class": "object.item.audioItem"});
+        assert_eq!(library_item(&odd, "10.0.0.5:52880").unwrap().class, "object.container");
+        assert_eq!(a.art.as_deref(), Some("http://10.0.0.5:52880/a/ab12?s=1"));
+        assert!(library("8.8.8.8", "", "").is_err());
+        assert!(library("127.0.0.1:9", "LOCAL:FOLDERS", "").is_err());
     }
 
     #[test]
