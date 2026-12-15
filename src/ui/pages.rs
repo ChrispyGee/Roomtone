@@ -2785,6 +2785,10 @@ impl App {
                     ui.add_space(14.0);
                     self.local_play_card(ui, s);
                 }
+                if s.cast_available {
+                    ui.add_space(14.0);
+                    self.cast_play_card(ui, s);
+                }
             }
             2 => self.services_tab(ui, s),
             3 => {
@@ -4101,6 +4105,45 @@ impl App {
         });
         if on != s.config.local_play {
             self.send(Cmd::SetLocalPlay(on));
+        }
+    }
+
+    /// The switch for playing on Google Cast devices (Chromecast, Google Home and Nest speakers).
+    fn cast_play_card(&mut self, ui: &mut Ui, s: &AppState) {
+        experimental_title(ui, t!("Play on Cast devices"));
+        // Picture checks (ROOMTONE_TEST_CAST): bring this card into view.
+        if std::env::var_os("ROOMTONE_TEST_CAST").is_some() {
+            ui.scroll_to_rect_animation(Rect::from_min_size(ui.cursor().min, vec2(1.0, 230.0)), Some(Align::BOTTOM), egui::style::ScrollAnimation::none());
+        }
+        let mut on = s.config.cast_play;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.set_min_height(40.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
+                    ui.label(RichText::new(t!("Add Cast devices as places to play")).color(TEXT()));
+                    ui.label(
+                        RichText::new(t!(
+                            "Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change."
+                        ))
+                        .size(12.0)
+                        .color(TEXT_DIM()),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    toggle(ui, &mut on, t!("Add Cast devices as places to play"));
+                });
+            });
+            if s.config.cast_play {
+                ui.add_space(6.0);
+                let found: Vec<&str> = s.cast_devices.iter().map(|d| d.name.as_str()).collect();
+                let line = if found.is_empty() { t!("Looking for Cast devices on your network…").to_string() } else { t!("Found: {names}", names = found.join(", ")).to_string() };
+                ui.label(RichText::new(line).size(12.5).color(TEXT_DIM()));
+            }
+        });
+        if on != s.config.cast_play {
+            self.send(Cmd::SetCastPlay(on));
         }
     }
 

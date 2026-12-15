@@ -1107,5 +1107,38 @@ Hide room volumes	Ocultar volúmenes de las habitaciones
 Show room volumes	Mostrar volúmenes de las habitaciones
 Phone	Teléfono
 Share my music with Roomtone on my phone	Compartir mi música con Roomtone en mi teléfono
+A Cast device can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Un dispositivo Cast no puede hacer eso. Reproduce radio, pódcasts, Internet Archive y las canciones de tu biblioteca.
+A Cast device plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Un dispositivo Cast reproduce una cosa tras otra, en orden. El modo aleatorio y repetir son solo para las salas Sonos.
+Add Cast devices as places to play	Añadir dispositivos Cast como lugares donde reproducir
+Can't skip around in that.	No se puede avanzar dentro de eso.
+Couldn't look for Cast devices: {error}	No se pudieron buscar dispositivos Cast: {error}
+Couldn't play “{title}” on that device: {error}	No se pudo reproducir «{title}» en ese dispositivo: {error}
+Couldn't reach {name}: {error}	No se pudo conectar con {name}: {error}
+Downstairs speakers	Altavoces de la planta baja
+Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change.	Encuentra Chromecast y altavoces Google Home y Nest en tu red doméstica y reproduce en ellos radio, pódcasts, Internet Archive y las canciones de tu ordenador. Los servicios de música como Spotify solo suenan en tus altavoces Sonos. Roomtone solo se conecta a un dispositivo cuando lo eliges y pulsas reproducir, y nunca cambia su volumen por sí solo. Es experimental y puede cambiar.
+Found: {names}	Encontrados: {names}
+Kitchen display	Pantalla de la cocina
+Looking for Cast devices on your network…	Buscando dispositivos Cast en tu red…
+Music can't be moved to or from a Cast device yet.	Todavía no se puede mover música hacia o desde un dispositivo Cast.
+Nothing is loaded on {name} right now.	No hay nada cargado en {name} ahora mismo.
+Pick something to play on this device first.	Elige primero algo para reproducir en este dispositivo.
+Play on Cast devices	Reproducir en dispositivos Cast
+Playing on Cast devices is switched off, or that device isn't on the network right now.	La reproducción en dispositivos Cast está desactivada, o ese dispositivo no está en la red ahora mismo.
+Playing on Cast devices isn't available in this version of Roomtone.	La reproducción en dispositivos Cast no está disponible en esta versión de Roomtone.
+Start something on this device first.	Inicia primero algo en este dispositivo.
+Study speaker	Altavoz del estudio
+That Cast device isn't on the network right now.	Ese dispositivo Cast no está en la red ahora mismo.
+The connection to {name} was lost.	Se perdió la conexión con {name}.
+There is no sleep timer for Cast devices yet.	Todavía no hay temporizador de apagado para los dispositivos Cast.
+{name} couldn't do that ({why}).	{name} no pudo hacer eso ({why}).
+{name} couldn't play it: {why}.	{name} no pudo reproducirlo: {why}.
+{name} didn't answer.	{name} no respondió.
+{name} didn't start its player.	{name} no inició su reproductor.
+{name} isn't on your home network, so Roomtone won't connect to it.	{name} no está en tu red doméstica, así que Roomtone no se conectará.
+{name} stopped because it couldn't keep playing this.	{name} se detuvo porque no pudo seguir reproduciendo esto.
+{name} stopped playing. Something else may have started on it.	{name} dejó de reproducir. Puede que algo más se haya iniciado en él.
+{name} wouldn't start its player ({why}).	{name} no quiso iniciar su reproductor ({why}).
+“{title}” is only reachable from this computer, so a Cast device can't fetch it.	«{title}» solo es accesible desde este ordenador, así que un dispositivo Cast no puede obtenerlo.
+Playing from another app	Reproduciendo desde otra app
 Lets Roomtone on your phone browse, search and play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask, and those apps can see the song, artist and album names in the folders Roomtone reads. Only those folders are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Permite que Roomtone en tu teléfono explore, busque y reproduzca canciones de las carpetas de música de este ordenador, incluidas las que los altavoces leen de ellas por la red. Mientras esté activado, este ordenador se anuncia en tu red doméstica y responde a las aplicaciones de ella que lo pidan, y esas aplicaciones pueden ver los nombres de canciones, artistas y álbumes de las carpetas que Roomtone lee. Solo se comparten esas carpetas, solo en tu red doméstica y solo con aplicaciones que lo pidan. No se envía nada por internet y no se comparte nada más de este ordenador. Desactivado de forma predeterminada.
 PLACES	LUGARES

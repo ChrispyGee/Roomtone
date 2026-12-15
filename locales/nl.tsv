@@ -1107,5 +1107,38 @@ Hide room volumes	Kamervolumes verbergen
 Show room volumes	Kamervolumes tonen
 Phone	Telefoon
 Share my music with Roomtone on my phone	Mijn muziek delen met Roomtone op mijn telefoon
+A Cast device can't do that. It plays radio, podcasts, Internet Archive and the songs in your library.	Een Cast-apparaat kan dat niet. Het speelt radio, podcasts, Internet Archive en de nummers uit je bibliotheek.
+A Cast device plays one thing after another, in order. Shuffle and repeat are for Sonos rooms.	Een Cast-apparaat speelt het ene na het andere af, op volgorde. Willekeurig en herhalen zijn er alleen voor Sonos-kamers.
+Add Cast devices as places to play	Cast-apparaten toevoegen als plekken om af te spelen
+Can't skip around in that.	Hierin kun je niet vooruit- of terugspoelen.
+Couldn't look for Cast devices: {error}	Zoeken naar Cast-apparaten is niet gelukt: {error}
+Couldn't play “{title}” on that device: {error}	“{title}” kon niet op dat apparaat worden afgespeeld: {error}
+Couldn't reach {name}: {error}	{name} was niet te bereiken: {error}
+Downstairs speakers	Speakers beneden
+Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change.	Vindt Chromecasts en Google Home- en Nest-speakers op je thuisnetwerk en speelt daarop radio, podcasts, Internet Archive en de nummers van je computer af. Muziekdiensten zoals Spotify spelen alleen op je Sonos-speakers. Roomtone maakt alleen contact met een apparaat als je het kiest en op afspelen drukt, en verandert nooit uit zichzelf het volume. Dit is experimenteel en kan veranderen.
+Found: {names}	Gevonden: {names}
+Kitchen display	Keukendisplay
+Looking for Cast devices on your network…	Zoeken naar Cast-apparaten op je netwerk…
+Music can't be moved to or from a Cast device yet.	Muziek kan nog niet naar of van een Cast-apparaat worden verplaatst.
+Nothing is loaded on {name} right now.	Er staat op dit moment niets op {name}.
+Pick something to play on this device first.	Kies eerst iets om op dit apparaat af te spelen.
+Play on Cast devices	Afspelen op Cast-apparaten
+Playing on Cast devices is switched off, or that device isn't on the network right now.	Afspelen op Cast-apparaten staat uit, of dat apparaat is nu niet op het netwerk.
+Playing on Cast devices isn't available in this version of Roomtone.	Afspelen op Cast-apparaten is niet beschikbaar in deze versie van Roomtone.
+Start something on this device first.	Start eerst iets op dit apparaat.
+Study speaker	Werkkamerspeaker
+That Cast device isn't on the network right now.	Dat Cast-apparaat is nu niet op het netwerk.
+The connection to {name} was lost.	De verbinding met {name} is verbroken.
+There is no sleep timer for Cast devices yet.	Voor Cast-apparaten is er nog geen slaaptimer.
+{name} couldn't do that ({why}).	{name} kon dat niet doen ({why}).
+{name} couldn't play it: {why}.	{name} kon het niet afspelen: {why}.
+{name} didn't answer.	{name} antwoordde niet.
+{name} didn't start its player.	{name} startte zijn speler niet.
+{name} isn't on your home network, so Roomtone won't connect to it.	{name} zit niet op je thuisnetwerk, dus Roomtone maakt er geen verbinding mee.
+{name} stopped because it couldn't keep playing this.	{name} is gestopt omdat het dit niet kon blijven afspelen.
+{name} stopped playing. Something else may have started on it.	{name} speelt niet meer af. Misschien is er iets anders op gestart.
+{name} wouldn't start its player ({why}).	{name} wilde zijn speler niet starten ({why}).
+“{title}” is only reachable from this computer, so a Cast device can't fetch it.	“{title}” is alleen bereikbaar vanaf deze computer, dus een Cast-apparaat kan het niet ophalen.
+Playing from another app	Speelt af vanuit een andere app
 Lets Roomtone on your phone browse, search and play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask, and those apps can see the song, artist and album names in the folders Roomtone reads. Only those folders are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default.	Laat Roomtone op je telefoon de nummers in de muziekmappen van deze computer doorbladeren, doorzoeken en afspelen, ook nummers die de speakers daaruit via het netwerk lezen. Zolang dit aan staat, meldt deze computer zich op je thuisnetwerk en antwoordt hij apps daar die erom vragen, en die apps kunnen de namen van nummers, artiesten en albums in de mappen zien die Roomtone leest. Alleen die mappen worden gedeeld, alleen op je thuisnetwerk en alleen met apps die erom vragen. Er wordt niets via internet verstuurd en er wordt niets anders op deze computer gedeeld. Standaard uit.
 PLACES	PLAATSEN

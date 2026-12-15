@@ -476,8 +476,15 @@ impl Mcp {
                 s.find_group(&gid).map(|(_, g)| g.coordinator.clone()).unwrap_or(gid)
             }
         };
-        let gid =
-            s.households.iter().chain(s.local.as_ref()).flat_map(|h| h.groups.iter()).find(|g| g.members.contains(&uuid)).map(|g| g.id.clone()).unwrap_or_else(|| uuid.clone());
+        let gid = s
+            .households
+            .iter()
+            .chain(s.local.as_ref())
+            .chain(s.cast.as_ref())
+            .flat_map(|h| h.groups.iter())
+            .find(|g| g.members.contains(&uuid))
+            .map(|g| g.id.clone())
+            .unwrap_or_else(|| uuid.clone());
         Ok((uuid, gid))
     }
 
@@ -757,6 +764,19 @@ impl Mcp {
                         "name": h.rooms.first().map(|r| r.name.clone()),
                         "custom_name": false,
                         "active_in_app": s.local_target(),
+                        "rooms": h.rooms.iter().map(|r| room_json(&s, r)).collect::<Vec<_>>(),
+                        "groups": h.groups.iter().map(|g| self.group_line(&s, h, g)).collect::<Vec<_>>(),
+                        "plays": "radio, podcasts, Internet Archive and library songs; not streaming services",
+                    }));
+                }
+                // Google Cast devices (experimental, when switched on): each is a room that plays web addresses.
+                if let Some(h) = &s.cast {
+                    systems.push(json!({
+                        "system": "cast devices",
+                        "id": h.id,
+                        "name": "Google Cast devices",
+                        "custom_name": false,
+                        "active_in_app": s.selected_group.as_deref().is_some_and(crate::cast_play::is_cast),
                         "rooms": h.rooms.iter().map(|r| room_json(&s, r)).collect::<Vec<_>>(),
                         "groups": h.groups.iter().map(|g| self.group_line(&s, h, g)).collect::<Vec<_>>(),
                         "plays": "radio, podcasts, Internet Archive and library songs; not streaming services",
@@ -1546,7 +1566,7 @@ fn self_name(s: &AppState, uuid: &str) -> String {
 /// A room by id or name: exact first, then a unique partial match.
 fn find_room(s: &AppState, q: &str) -> Result<String, String> {
     let ql = q.trim().to_lowercase();
-    let all: Vec<&Room> = s.households.iter().chain(s.local.as_ref()).flat_map(|h| h.rooms.iter()).collect();
+    let all: Vec<&Room> = s.households.iter().chain(s.local.as_ref()).chain(s.cast.as_ref()).flat_map(|h| h.rooms.iter()).collect();
     if let Some(r) = all.iter().find(|r| r.uuid == q || r.name.to_lowercase() == ql) {
         return Ok(r.uuid.clone());
     }
@@ -1850,6 +1870,9 @@ mod unit {
             s.config.mcp.allow_updates = false;
             s.config.mcp.allow_files = false;
             s.config.mcp.files_folder = String::new();
+            // Nor may a Cast test's switch have been saved there: it is off unless a test turns it on.
+            s.config.cast_play = false;
+            crate::cast_play::refresh(&mut s);
         }
         Mcp::new(b)
     }
@@ -2436,6 +2459,34 @@ mod unit {
         m.refs.lock().unwrap().insert(fr.clone(), spot);
         let (text, err) = tool(&m, "play", json!({"room": "This computer", "ref": fr}));
         assert!(err && text.contains("Sonos"), "{text}");
+    }
+
+    #[test]
+    fn cast_devices_are_rooms_assistants_can_play_to_when_switched_on() {
+        let m = link();
+        assert!(!ok(&m, "get_status", json!({})).contains("cast devices"), "off by default: nothing about it shows");
+        assert!(tool(&m, "play", json!({"room": "Study speaker", "name": "x"})).1);
+        m.b.lock().config.cast_play = true;
+        crate::cast_play::tick(&m.b, &crate::backend::Waker::none());
+        let status = ok(&m, "get_status", json!({}));
+        assert!(status.contains("\"cast devices\"") && status.contains("Study speaker"), "{status}");
+        let r = "cast-fm".to_string();
+        m.refs.lock().unwrap().insert(r.clone(), crate::sources::radio::station_item("Cast FM", "http://stream.example.com/cast.mp3", "", "", None, "radio"));
+        ok(&m, "play", json!({"room": "Study speaker", "ref": r}));
+        let id = crate::cast_play::room_id("demo-study-speaker");
+        assert!(wait_for(5, || crate::cast_play::playing_on(&m.b.lock()).get(&id).is_some_and(|t| t == "Cast FM")), "the station never started");
+        // What only a speaker can play is refused in words.
+        let mut spot = crate::sources::radio::station_item("Spotify Song", "", "", "", None, "radio");
+        spot.id = "SVC:spot".into();
+        spot.uri = "x-sonos-spotify:abc".into();
+        m.refs.lock().unwrap().insert("spot".into(), spot);
+        let (text, err) = tool(&m, "play", json!({"room": "Study speaker", "ref": "spot"}));
+        assert!(err && text.contains("Sonos"), "{text}");
+        // Look-only mode keeps assistants from changing it.
+        m.b.lock().config.mcp.allow_control = false;
+        assert!(tool(&m, "playback", json!({"room": "Study speaker", "action": "pause"})).0.contains("only lets assistants look"));
+        m.b.lock().config.mcp.allow_control = true;
+        crate::cast_play::set_switch(&m.b, &crate::backend::Waker::none(), false);
     }
 
     #[test]

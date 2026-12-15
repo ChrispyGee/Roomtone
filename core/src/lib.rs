@@ -5,6 +5,8 @@
 pub mod i18n;
 pub mod backend;
 pub mod backup;
+pub mod cast;
+pub mod cast_play;
 pub mod config;
 pub mod csv;
 pub mod demo;

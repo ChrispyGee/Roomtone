@@ -157,6 +157,8 @@ pub enum Cmd {
     SetProbeStreams(bool),
     /// Switch playing on this computer (experimental) on or off.
     SetLocalPlay(bool),
+    /// Switch playing on Google Cast devices (experimental) on or off.
+    SetCastPlay(bool),
     /// Ask a stream's address what it says about its sound.
     ProbeStream(String),
     SetVolumeStep(u8),
@@ -253,6 +255,12 @@ pub struct Backend {
     pub(crate) local_out: Arc<Mutex<Option<Arc<dyn crate::local_play::Output>>>>,
     /// Held while a start on this computer opens its address, so starts don't overlap.
     pub(crate) local_turn: Arc<Mutex<()>>,
+    /// What talks to Cast devices, once the program has installed one (see `cast_play`).
+    pub(crate) cast_link: Arc<Mutex<Option<Arc<dyn crate::cast_play::CastLink>>>>,
+    /// The open connection to each Cast device that is in use, by room id.
+    pub(crate) cast_sessions: Arc<Mutex<std::collections::HashMap<String, Arc<dyn crate::cast_play::CastSession>>>>,
+    /// Held while a start on a Cast device connects and loads, so starts don't overlap.
+    pub(crate) cast_turn: Arc<Mutex<()>>,
 }
 
 /// What a program embedding the core wants it to do on its own. The desktop program wants all of it;
@@ -286,7 +294,16 @@ impl Backend {
         crate::i18n::set_language(&first.config.language);
         let state = Arc::new(Mutex::new(first));
         let (tx, rx) = channel();
-        let backend = Backend { state: state.clone(), tx, seq: Arc::new(AtomicU64::new(0)), local_out: Default::default(), local_turn: Default::default() };
+        let backend = Backend {
+            state: state.clone(),
+            tx,
+            seq: Arc::new(AtomicU64::new(0)),
+            local_out: Default::default(),
+            local_turn: Default::default(),
+            cast_link: Default::default(),
+            cast_sessions: Default::default(),
+            cast_turn: Default::default(),
+        };
         {
             let b = backend.clone();
             let ctx = ctx.clone();
@@ -302,6 +319,9 @@ impl Backend {
         }
         if !demo_only && options.search_network {
             watch_announcements(&backend, &ctx);
+        }
+        if demo_only || options.search_network {
+            crate::cast_play::install_default(&backend, &ctx, demo_only);
         }
         {
             let b = backend.clone();
@@ -1042,7 +1062,9 @@ fn copy_playback(b: &Backend, lead: &str, follow: &str) {
 fn optimistic(s: &mut AppState, cmd: &Cmd) {
     // On this computer the worker changes what is shown itself, as it does it (the buttons that
     // would only be guessed at here, such as play and pause, are answered at once there).
-    if crate::local_play::targets_local(cmd) && matches!(cmd, Cmd::Play(_) | Cmd::Pause(_) | Cmd::Seek(..) | Cmd::SetPlayMode(..) | Cmd::SetCrossfade(..) | Cmd::SleepTimer(..)) {
+    if (crate::local_play::targets_local(cmd) || crate::cast_play::targets_cast(cmd))
+        && matches!(cmd, Cmd::Play(_) | Cmd::Pause(_) | Cmd::Seek(..) | Cmd::SetPlayMode(..) | Cmd::SetCrossfade(..) | Cmd::SleepTimer(..))
+    {
         return;
     }
     match cmd {
@@ -1195,7 +1217,23 @@ fn worker(b: Backend, rx: Receiver<(u64, Cmd)>, ctx: Waker) {
                 ctx.request_repaint();
                 continue;
             }
+            if crate::cast_play::wants(&cmd) {
+                if let Err(e) = crate::cast_play::run(&b, &ctx, cmd) {
+                    failed(&b, e);
+                }
+                b.lock().done_seq = seq;
+                ctx.request_repaint();
+                continue;
+            }
             let cmd = match run_common(&b, &ctx, cmd) {
+                Ok(Some(c)) if crate::cast_play::targets_cast(&c) => {
+                    if let Err(e) = crate::cast_play::run(&b, &ctx, c) {
+                        failed(&b, e);
+                    }
+                    b.lock().done_seq = seq;
+                    ctx.request_repaint();
+                    continue;
+                }
                 Ok(Some(c)) if crate::local_play::targets_local(&c) => {
                     // A folder, album or dropped file that run_common turned into a list of songs.
                     if let Err(e) = crate::local_play::run(&b, &ctx, c) {
@@ -1461,6 +1499,8 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         Cmd::UseDemo => {
             let mut s = b.lock();
             demo::load(&mut s);
+            // The demo's pretend Cast devices, if they are switched on.
+            crate::cast_play::refresh(&mut s);
             Ok(())
         }
         Cmd::Play(g) => speaker::play(&coord(&g)?).and_then(|_| refresh_group(b, &g)),
@@ -1552,6 +1592,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::LookUpYears(_)
         | Cmd::SetProbeStreams(_)
         | Cmd::SetLocalPlay(_)
+        | Cmd::SetCastPlay(_)
         | Cmd::ProbeStream(_)
         | Cmd::SetVolumeStep(_)
         | Cmd::SetFeature(..)
@@ -2819,6 +2860,11 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
         }
         Cmd::SetLocalPlay(on) => {
             crate::local_play::set_switch(b, on);
+            save(b);
+            Ok(None)
+        }
+        Cmd::SetCastPlay(on) => {
+            crate::cast_play::set_switch(b, ctx, on);
             save(b);
             Ok(None)
         }

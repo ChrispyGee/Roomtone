@@ -241,6 +241,10 @@ impl App {
         if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
             backend.lock().config.local_play = true;
         }
+        // The same for the Cast devices (the demo system's pretend ones; nothing leaves the computer).
+        if shot.is_some() && demo && std::env::var_os("ROOMTONE_TEST_CAST").is_some() {
+            backend.lock().config.cast_play = true;
+        }
         #[cfg(feature = "local-audio")]
         if shot.is_some() && std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
             // Pictures never make a sound.
@@ -463,6 +467,13 @@ impl App {
             let station = crate::sources::radio::station_item("Jazz Late Night", "http://stream.example.com/jazz.mp3", "", "Jazz", None, "radio");
             self.backend.lock().selected_group = Some(crate::local_play::GROUP_ID.into());
             self.backend.send(Cmd::PlayItem(crate::local_play::GROUP_ID.into(), station, crate::net::speaker::PlayHow::Now));
+        }
+        // Test hook: pick a demo Cast device and start a station on it (ROOMTONE_TEST_CAST=play); nothing is sent anywhere.
+        if self.frame == 30 && std::env::var("ROOMTONE_TEST_CAST").is_ok_and(|v| v == "play") {
+            let station = crate::sources::radio::station_item("Jazz Late Night", "http://stream.example.com/jazz.mp3", "", "Jazz", None, "radio");
+            let gid = crate::cast_play::room_id("demo-study-speaker");
+            self.backend.lock().selected_group = Some(gid.clone());
+            self.backend.send(Cmd::PlayItem(gid, station, crate::net::speaker::PlayHow::Now));
         }
         // Test hook: show the queue, with song N playing (ROOMTONE_TEST_QUEUE=4).
         if self.frame == 10 {
