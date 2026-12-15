@@ -1140,3 +1140,4 @@ There is no sleep timer for Cast devices yet.	Für Cast-Geräte gibt es noch kei
 {name} stopped playing. Something else may have started on it.	{name} spielt nicht mehr. Vielleicht hat etwas anderes darauf gestartet.
 {name} wouldn't start its player ({why}).	{name} wollte seinen Player nicht starten ({why}).
 “{title}” is only reachable from this computer, so a Cast device can't fetch it.	„{title}“ ist nur von diesem Computer aus erreichbar, deshalb kann ein Cast-Gerät es nicht abrufen.
+Playing from another app	Von einer anderen App

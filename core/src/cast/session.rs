@@ -88,6 +88,17 @@ struct Inner {
     closed: Option<String>,
     /// The receiver app's `transportId` and `sessionId`, while it runs.
     app: Option<(String, String)>,
+    /// Which app that is (its id and its name on the device's screen).
+    app_id: String,
+    /// The app's `transportId` that we have opened a virtual connection to.
+    connected: Option<String>,
+    /// We started the player, so we may end it when we leave. (An app that was already playing
+    /// when we connected is left alone unless a person says stop.)
+    ours: bool,
+    /// We asked the receiver to end its app, and are waiting for it to go.
+    stopping: bool,
+    title: String,
+    live: bool,
     /// An app we launched has since ended (someone else started something).
     app_gone: bool,
     media_session: Option<i64>,
@@ -157,6 +168,9 @@ impl NetSession {
         let s = Arc::new(NetSession { tx, sh, next: AtomicU64::new(0), name });
         // What is the device doing, and how loud is it? (Also proves it speaks Cast.)
         s.request(NS_RECEIVER, RECEIVER, json!({"type": "GET_STATUS"}), Duration::from_secs(5)).map_err(|e| cant(&e))?;
+        // Something may already be playing that this connection didn't start: join it (only
+        // listening and asking; nothing is changed).
+        s.attach(true);
         Ok(s)
     }
 
@@ -191,11 +205,12 @@ impl NetSession {
 
     /// Make sure the Default Media Receiver is running; returns its transport and session ids.
     fn ensure_app(&self) -> Result<(String, String), String> {
-        if let Some(a) = self.sh.lock().app.clone() {
+        if let Some(a) = self.ours_running() {
+            self.attach(false);
             return Ok(a);
         }
         self.request(NS_RECEIVER, RECEIVER, json!({"type": "GET_STATUS"}), Duration::from_secs(5))?;
-        if self.sh.lock().app.is_none() {
+        if self.ours_running().is_none() {
             let r = self.request(NS_RECEIVER, RECEIVER, json!({"type": "LAUNCH", "appId": DEFAULT_MEDIA_RECEIVER}), Duration::from_secs(10))?;
             if r["type"] == "LAUNCH_ERROR" {
                 let why = r["reason"].as_str().unwrap_or("it refused");
@@ -207,7 +222,7 @@ impl NetSession {
         let app = {
             let mut g = self.sh.lock();
             loop {
-                if let Some(a) = g.app.clone() {
+                if let Some(a) = g.app.clone().filter(|_| g.app_id == DEFAULT_MEDIA_RECEIVER) {
                     break a;
                 }
                 if let Some(why) = g.closed.clone() {
@@ -220,13 +235,39 @@ impl NetSession {
                 g = self.sh.cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner()).0;
             }
         };
-        // Open a virtual connection to the app.
-        self.send(NS_CONNECTION, &app.0, json!({"type": "CONNECT", "origin": {}, "userAgent": "Roomtone", "connType": 0}));
-        self.sh.lock().app_gone = false;
+        self.attach(false);
+        let mut g = self.sh.lock();
+        g.app_gone = false;
+        g.ours = true;
         Ok(app)
     }
 
+    /// Our player, if it is the one running.
+    fn ours_running(&self) -> Option<(String, String)> {
+        let g = self.sh.lock();
+        g.app.clone().filter(|_| g.app_id == DEFAULT_MEDIA_RECEIVER)
+    }
+
+    /// Open a virtual connection to whatever app is running, once, and (if asked) learn what it is
+    /// playing, so that pause, play and stop work on something this connection didn't start.
+    fn attach(&self, ask: bool) {
+        let (app, connected) = {
+            let g = self.sh.lock();
+            (g.app.clone(), g.connected.clone())
+        };
+        let Some((transport, _)) = app else { return };
+        if connected.as_deref() == Some(&transport) {
+            return;
+        }
+        self.send(NS_CONNECTION, &transport, json!({"type": "CONNECT", "origin": {}, "userAgent": "Roomtone", "connType": 0}));
+        self.sh.lock().connected = Some(transport.clone());
+        if ask {
+            let _ = self.request(NS_MEDIA, &transport, json!({"type": "GET_STATUS"}), Duration::from_secs(3));
+        }
+    }
+
     fn media_command(&self, kind: &str, extra: Value) -> Result<(), String> {
+        self.attach(true);
         let (transport, ms) = {
             let g = self.sh.lock();
             (g.app.as_ref().map(|a| a.0.clone()), g.media_session)
@@ -295,11 +336,25 @@ impl CastSession for NetSession {
         self.media_command("SEEK", json!({"currentTime": secs.max(0.0)}))
     }
     fn stop(&self) {
-        let _ = self.media_command("STOP", json!({}));
+        // End the device's whole app, not only the item in it: stopping one item can leave another
+        // that was started elsewhere playing.
+        let app = {
+            let mut g = self.sh.lock();
+            g.stopping = true;
+            g.app.clone()
+        };
+        if let Some((_, session)) = app {
+            let _ = self.request(NS_RECEIVER, RECEIVER, json!({"type": "STOP", "sessionId": session}), Duration::from_secs(3));
+        }
         let mut g = self.sh.lock();
+        g.stopping = false;
+        g.app = None;
+        g.connected = None;
+        g.app_gone = false;
         g.player = Player::Idle;
         g.idle_reason = Some("CANCELLED".into());
         g.media_session = None;
+        g.title.clear();
     }
     fn set_volume(&self, level: f32, muted: bool) -> Result<(), String> {
         let level = level.clamp(0.0, 1.0);
@@ -330,13 +385,21 @@ impl CastSession for NetSession {
             ended: g.player == Player::Idle && g.idle_reason.as_deref() == Some("FINISHED"),
             failed,
             volume: g.volume,
+            title: g.title.clone(),
+            live: g.live,
         }
     }
     fn close(&self) {
-        let app = self.sh.lock().app.clone();
+        let (app, ours) = {
+            let g = self.sh.lock();
+            (g.app.clone(), g.ours)
+        };
         if let Some((transport, session)) = app {
-            // Leave the speaker free: end the player we started, then the connection.
-            self.send(NS_RECEIVER, RECEIVER, json!({"type": "STOP", "sessionId": session, "requestId": self.next.fetch_add(1, Ordering::SeqCst) + 1}));
+            // Leave the speaker free: end the player we started, then the connection. What was
+            // already playing when we connected is not ours to end.
+            if ours {
+                self.send(NS_RECEIVER, RECEIVER, json!({"type": "STOP", "sessionId": session, "requestId": self.next.fetch_add(1, Ordering::SeqCst) + 1}));
+            }
             self.send(NS_CONNECTION, &transport, json!({"type": "CLOSE"}));
         }
         self.send(NS_CONNECTION, RECEIVER, json!({"type": "CLOSE"}));
@@ -464,20 +527,40 @@ fn handle(sh: &Shared, m: CastMessage) -> Vec<CastMessage> {
             if let Some(v) = status["volume"]["level"].as_f64() {
                 g.volume = Some((v as f32, status["volume"]["muted"].as_bool().unwrap_or(false)));
             }
-            let ours = status["applications"].as_array().and_then(|apps| apps.iter().find(|a| a["appId"] == DEFAULT_MEDIA_RECEIVER));
-            match ours {
+            // Our player if it is running, otherwise any app that plays media (so it can be paused).
+            let apps = status["applications"].as_array();
+            let has_media = |a: &Value| a["namespaces"].as_array().is_some_and(|n| n.iter().any(|x| x["name"] == NS_MEDIA));
+            let usable = apps.and_then(|apps| apps.iter().find(|a| a["appId"] == DEFAULT_MEDIA_RECEIVER).or_else(|| apps.iter().find(|a| has_media(a))));
+            match usable {
                 Some(a) => {
                     if let (Some(t), Some(s)) = (a["transportId"].as_str(), a["sessionId"].as_str()) {
                         if g.app.as_ref().map(|x| (&x.0[..], &x.1[..])) != Some((t, s)) {
+                            let was_ours_player = g.app.is_some() && g.app_id == DEFAULT_MEDIA_RECEIVER;
+                            let id = a["appId"].as_str().unwrap_or("").to_string();
+                            if g.app.as_ref().is_some_and(|x| x.0 != t) {
+                                g.connected = None;
+                                g.media_session = None;
+                                g.player = Player::Idle;
+                                g.title.clear();
+                            }
+                            // Someone put another app in place of the player we were using.
+                            if was_ours_player && id != DEFAULT_MEDIA_RECEIVER && !g.stopping {
+                                g.app_gone = true;
+                            }
                             g.app = Some((t.to_string(), s.to_string()));
+                            g.app_id = id;
                         }
                     }
                 }
                 None => {
                     if g.app.take().is_some() {
                         g.media_session = None;
-                        g.app_gone = true;
+                        g.connected = None;
+                        g.title.clear();
                         g.player = Player::Idle;
+                        if !g.stopping {
+                            g.app_gone = true;
+                        }
                     }
                 }
             }
@@ -495,6 +578,10 @@ fn handle(sh: &Shared, m: CastMessage) -> Vec<CastMessage> {
                 }
                 if let Some(d) = s["media"]["duration"].as_f64() {
                     g.duration = d as f32;
+                }
+                if s["media"].is_object() {
+                    g.live = s["media"]["streamType"] == "LIVE";
+                    g.title = s["media"]["metadata"]["title"].as_str().unwrap_or("").to_string();
                 }
                 if let Some(v) = s["volume"]["level"].as_f64() {
                     g.volume = Some((v as f32, s["volume"]["muted"].as_bool().unwrap_or(false)));
@@ -535,6 +622,12 @@ mod tests {
     }
 
     fn fake() -> Fake {
+        fake_with(false)
+    }
+
+    /// `busy`: something is already playing on the device before anyone connects (a live station
+    /// started by an earlier run, or by another app).
+    fn fake_with(busy: bool) -> Fake {
         let certs = vec![CertificateDer::from_pem_slice(include_bytes!("testdata/fake_receiver_cert.pem")).unwrap()];
         let key = PrivateKeyDer::from_pem_slice(include_bytes!("testdata/fake_receiver_key.pem")).unwrap();
         let cfg = Arc::new(
@@ -554,12 +647,13 @@ mod tests {
             tcp.set_read_timeout(Some(Duration::from_millis(30))).unwrap();
             let mut stream = rustls::StreamOwned::new(ServerConnection::new(cfg).unwrap(), tcp);
             let (mut buf, mut chunk) = (Vec::new(), [0u8; 4096]);
-            let (mut app, mut player, mut ms_pos) = (false, "IDLE", 0.0f64);
+            let (mut app, mut player, mut ms_pos) = (busy, if busy { "PLAYING" } else { "IDLE" }, 0.0f64);
             let status = |app: bool, req: u64| {
-                let apps = if app { json!([{"appId": DEFAULT_MEDIA_RECEIVER, "transportId": "web-1", "sessionId": "sess-1"}]) } else { json!([]) };
+                let apps =
+                    if app { json!([{"appId": DEFAULT_MEDIA_RECEIVER, "transportId": "web-1", "sessionId": "sess-1", "namespaces": [{"name": NS_MEDIA}]}]) } else { json!([]) };
                 json!({"type": "RECEIVER_STATUS", "requestId": req, "status": {"applications": apps, "volume": {"level": 0.4, "muted": false}}})
             };
-            let media = |player: &str, pos: f64, req: u64| json!({"type": "MEDIA_STATUS", "requestId": req, "status": [{"mediaSessionId": 1, "playerState": player, "currentTime": pos, "media": {"duration": 200.0}}]});
+            let media = |player: &str, pos: f64, req: u64| json!({"type": "MEDIA_STATUS", "requestId": req, "status": [{"mediaSessionId": 1, "playerState": player, "currentTime": pos, "media": {"duration": 200.0, "streamType": "BUFFERED", "metadata": {"title": "Already on"}}}]});
             loop {
                 for (ns, p) in outbox.lock().unwrap().drain(..) {
                     if ns == NS_RECEIVER {
@@ -591,6 +685,13 @@ mod tests {
                         (NS_RECEIVER, "STOP") => {
                             app = false;
                             Some((NS_RECEIVER, status(false, req)))
+                        }
+                        (NS_MEDIA, "GET_STATUS") => {
+                            if player == "IDLE" {
+                                Some((NS_MEDIA, json!({"type": "MEDIA_STATUS", "requestId": req, "status": []})))
+                            } else {
+                                Some((NS_MEDIA, media(player, ms_pos, req)))
+                            }
                         }
                         (NS_MEDIA, "LOAD") => {
                             loads.lock().unwrap().push(p.clone());
@@ -681,8 +782,8 @@ mod tests {
         assert!(at("receiver LAUNCH") < at("connection CONNECT -> web-1"));
         assert!(at("connection CONNECT -> web-1") < at("media LOAD -> web-1"));
         assert!(at("media LOAD") < at("media PAUSE") && at("media PAUSE") < at("media PLAY") && at("media PLAY") < at("media SEEK"));
-        assert!(at("media SEEK") < at("receiver SET_VOLUME") && at("receiver SET_VOLUME") < at("media STOP"));
-        assert!(at("media STOP") < at("receiver STOP"), "closing lets the device go back to idle");
+        assert!(at("media SEEK") < at("receiver SET_VOLUME") && at("receiver SET_VOLUME") < at("receiver STOP"));
+        assert!(!log.contains("media STOP"), "stopping ends the whole app on the device, not only one item");
     }
 
     #[test]
@@ -751,5 +852,38 @@ mod tests {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let e = NetSession::connect(&device(port)).err().expect("refused");
         assert!(e.contains("Couldn't reach Fake speaker"), "{e}");
+    }
+
+    #[test]
+    fn something_already_playing_is_joined_and_can_be_paused_and_stopped() {
+        crate::test_support::isolate();
+        let f = fake_with(true);
+        let s = NetSession::connect(&device(f.port)).unwrap();
+        let st = s.status();
+        assert_eq!((st.player, st.title.as_str()), (Player::Playing, "Already on"), "{st:?}");
+        assert!(st.failed.is_none());
+        {
+            let log = f.log.lock().unwrap().join("\n");
+            assert!(log.contains("connection CONNECT -> web-1") && log.contains("media GET_STATUS"), "{log}");
+            assert!(!log.contains("LAUNCH") && !log.contains("LOAD"), "joining changes nothing: {log}");
+        }
+        s.pause().unwrap();
+        assert_eq!(s.status().player, Player::Paused);
+        s.play().unwrap();
+        s.stop();
+        assert_eq!(s.status().player, Player::Idle);
+        assert!(s.status().failed.is_none(), "a stop we asked for is not a takeover: {:?}", s.status());
+        assert!(f.log.lock().unwrap().iter().any(|l| l.starts_with("receiver STOP")));
+        s.close();
+    }
+
+    #[test]
+    fn leaving_does_not_end_what_we_only_joined() {
+        crate::test_support::isolate();
+        let f = fake_with(true);
+        let s = NetSession::connect(&device(f.port)).unwrap();
+        s.close();
+        assert!(wait(|| f.log.lock().unwrap().iter().any(|l| l.starts_with("connection CLOSE"))));
+        assert!(!f.log.lock().unwrap().iter().any(|l| l.starts_with("receiver STOP")), "{:?}", f.log.lock().unwrap());
     }
 }

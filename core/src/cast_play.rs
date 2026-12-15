@@ -66,6 +66,10 @@ pub struct SessionStatus {
     pub failed: Option<String>,
     /// The device's volume (0 to 1) and whether it is muted, as last reported.
     pub volume: Option<(f32, bool)>,
+    /// What the device says it is playing (its title), if anything.
+    pub title: String,
+    /// It is a live stream.
+    pub live: bool,
 }
 
 /// One connection to one device.
@@ -336,8 +340,35 @@ fn session(b: &Backend, gid: &str) -> Result<Arc<dyn CastSession>, String> {
             g.muted = muted;
         }
     }
+    adopt(b, gid, &s.status());
     b.cast_sessions.lock().unwrap_or_else(|e| e.into_inner()).insert(gid.to_string(), s.clone());
     Ok(s)
+}
+
+/// The device may already be playing something Roomtone didn't start (an earlier run, the Google
+/// Home app, a phone). Show it in the room, so that pause, play and volume work on it.
+fn adopt(b: &Backend, gid: &str, st: &SessionStatus) {
+    if st.player == Player::Idle || st.failed.is_some() {
+        return;
+    }
+    let mut s = b.lock();
+    if s.find_group(gid).is_none_or(|(_, g)| g.now.transport != Transport::Stopped) {
+        return;
+    }
+    let p = s.cast_play.entry(gid.to_string()).or_default();
+    p.generation += 1;
+    let title = if st.title.is_empty() { t!("Playing from another app").to_string() } else { st.title.clone() };
+    if let Some(g) = s.group_mut(gid) {
+        g.now = NowPlaying {
+            title,
+            duration: st.duration,
+            position: st.position,
+            stamp: Some(Instant::now()),
+            transport: if st.player == Player::Paused { Transport::Paused } else { Transport::Playing },
+            ..Default::default()
+        };
+        g.queue = Some(vec![]);
+    }
 }
 
 /// Carry out a command for a Cast device's room.
@@ -345,6 +376,11 @@ pub fn run(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
     let Some(gid) = target(&cmd).map(str::to_string) else { return Ok(()) };
     if !enabled(&b.lock()) || b.lock().find_group(&gid).is_none() {
         return Err(t!("Playing on Cast devices is switched off, or that device isn't on the network right now.").to_string());
+    }
+    // Look at what the device is doing before pausing or playing: it may be playing something
+    // that Roomtone didn't start.
+    if matches!(cmd, Cmd::Play(_) | Cmd::Pause(_)) && existing(b, &gid).is_none() {
+        session(b, &gid)?;
     }
     match cmd {
         Cmd::Play(_) => play(b, ctx, &gid),
@@ -1209,6 +1245,32 @@ mod unit {
         tick(&b, &Waker::none());
         assert_eq!(state(&b, &study()), Transport::Stopped);
         assert!(b.lock().toasts.iter().any(|t| t.text.contains("connection to Study speaker was lost")));
+    }
+
+    #[test]
+    fn something_already_playing_on_the_device_shows_and_can_be_paused() {
+        let (b, fake) = ready();
+        // An earlier run, or another app, left something playing.
+        *fake.status.lock().unwrap() = SessionStatus { player: Player::Playing, title: "Groove Salad".into(), live: true, volume: Some((0.1, false)), ..Default::default() };
+        assert_eq!(state(&b, &study()), Transport::Stopped);
+        b.send(Cmd::Pause(study()));
+        assert!(wait_for(5, || state(&b, &study()) == Transport::Paused), "pause on a room that looked stopped reaches the device");
+        assert!(fake.log.lock().unwrap().contains(&"pause".to_string()), "{:?}", fake.log.lock().unwrap());
+        let g = b.lock().find_group(&study()).unwrap().1.now.clone();
+        assert_eq!(g.title, "Groove Salad");
+        assert_eq!(b.lock().find_group(&study()).unwrap().1.volume, 10, "the room shows the device's own volume");
+        // Nothing was loaded or launched, and the volume was left alone.
+        assert!(!fake.log.lock().unwrap().iter().any(|l| l.starts_with("load") || l.starts_with("volume")));
+    }
+
+    #[test]
+    fn an_idle_device_stays_stopped_when_pause_is_pressed() {
+        let (b, fake) = ready();
+        b.send(Cmd::Pause(study()));
+        assert!(wait_for(5, || !fake.connects.lock().unwrap().is_empty()));
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(state(&b, &study()), Transport::Stopped);
+        assert!(fake.log.lock().unwrap().is_empty());
     }
 
     #[test]

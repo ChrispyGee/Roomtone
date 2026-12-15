@@ -1140,3 +1140,4 @@ There is no sleep timer for Cast devices yet.	Voor Cast-apparaten is er nog geen
 {name} stopped playing. Something else may have started on it.	{name} speelt niet meer af. Misschien is er iets anders op gestart.
 {name} wouldn't start its player ({why}).	{name} wilde zijn speler niet starten ({why}).
 “{title}” is only reachable from this computer, so a Cast device can't fetch it.	“{title}” is alleen bereikbaar vanaf deze computer, dus een Cast-apparaat kan het niet ophalen.
+Playing from another app	Speelt af vanuit een andere app
