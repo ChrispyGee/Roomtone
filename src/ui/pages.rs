@@ -3950,7 +3950,7 @@ impl App {
                     ui.label(RichText::new(t!("Share my music with Roomtone on my phone")).color(TEXT()));
                     ui.label(
                         RichText::new(t!(
-                            "Lets Roomtone on your phone play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask. Only the songs in the folders Roomtone reads are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default."
+                            "Lets Roomtone on your phone browse, search and play songs from this computer's music folders, including songs the speakers read from them over the network. While this is on, this computer announces itself on your home network and answers apps there that ask, and those apps can see the song, artist and album names in the folders Roomtone reads. Only those folders are shared, only on your home network, and only to apps that ask. Nothing is sent over the internet, and nothing else on this computer is shared. Off by default."
                         ))
                         .size(12.0)
                         .color(TEXT_DIM()),
