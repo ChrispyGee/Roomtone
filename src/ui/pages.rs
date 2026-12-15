@@ -2781,6 +2781,11 @@ impl App {
                 self.look_up_years_card(ui, s);
                 ui.add_space(14.0);
                 self.probe_streams_card(ui, s);
+            }
+            2 => self.services_tab(ui, s),
+            3 => {
+                self.rooms_lists(ui, s);
+                self.connection_card(ui, s);
                 if s.local_available && crate::local_play::pro_unlocked() {
                     ui.add_space(14.0);
                     self.local_play_card(ui, s);
@@ -2789,11 +2794,6 @@ impl App {
                     ui.add_space(14.0);
                     self.cast_play_card(ui, s);
                 }
-            }
-            2 => self.services_tab(ui, s),
-            3 => {
-                self.rooms_lists(ui, s);
-                self.connection_card(ui, s);
                 ui.add_space(14.0);
                 self.updates_card(ui, s);
                 ui.add_space(14.0);
