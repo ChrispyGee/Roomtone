@@ -200,7 +200,7 @@ fn base_tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         (
             "search",
             "Search the music library, favorites, playlists, this computer's music, radio, podcasts and connected services. Each result has a ref to pass to play. Give year (1985, 1980s or 1985-1989) to keep only what came out then; results whose source doesn't say when are left out. A query that is only a year works too.",
-            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "service": {"type": "string", "description": "Search only this connected service, e.g. Spotify"}, "computer": {"type": "string", "description": "Search only the music held by Roomtone on this computer (its home-network address), whichever system is selected. Needs sharing switched on there."}, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
+            json!({"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "string", "description": "A year (1985), decade (1980s) or range (1985-1989)"}, "room": room, "show_everything": {"type": "boolean", "description": "With This computer or a Cast device as the room, lists leave out what only a Sonos speaker can play (streaming services, Sonos Radio) unless this is true or Show everything is on in Settings."}, "service": {"type": "string", "description": "Search only this connected service, e.g. Spotify"}, "computer": {"type": "string", "description": "Search only the music held by Roomtone on this computer (its home-network address), whichever system is selected. Needs sharing switched on there."}, "limit": {"type": "integer", "default": 25, "minimum": 1, "maximum": 100}}, "required": ["query"]}),
             false,
         ),
         (
@@ -508,6 +508,46 @@ impl Mcp {
     }
 
     /// Library calls go to the active system; make a room's system active first.
+    /// Should this browse or search leave out what the place to play can't play? True when the
+    /// room (or, with none named, the one picked in the app) is This computer or a Cast device,
+    /// unless `show_everything` is given as true or is switched on in Settings.
+    fn only_playable_for(&self, args: &Value) -> bool {
+        if args.get("show_everything").and_then(|v| v.as_bool()).unwrap_or_else(|| self.b.lock().config.show_everything) {
+            return false;
+        }
+        let s = self.b.lock();
+        let id = match args.get("room").and_then(|r| r.as_str()).map(str::trim).filter(|r| !r.is_empty()) {
+            Some(q) => match find_room(&s, q) {
+                Ok(u) => u,
+                Err(_) => return false,
+            },
+            None => match s.selected_group.clone() {
+                Some(g) => g,
+                None => return false,
+            },
+        };
+        (s.local.is_some() && (crate::local_play::is_local(&id))) || (s.cast.is_some() && crate::cast_play::is_cast(&id))
+    }
+
+    /// The list as the place to play can use it, and how many items were left out.
+    pub(super) fn playable_part(&self, args: &Value, items: Vec<Item>) -> (Vec<Item>, usize) {
+        if self.only_playable_for(args) {
+            crate::sources::only_playable_here(items)
+        } else {
+            (items, 0)
+        }
+    }
+
+    /// The sentence that says how much was left out of a list, and how to see it.
+    pub(super) fn hidden_note(hidden: usize) -> String {
+        let s = if hidden == 1 { "" } else { "s" };
+        format!(
+            "\n({hidden} item{s} left out because {} only play on Sonos speakers. Pass show_everything: true, or switch on Show everything in Settings, to list {}.)",
+            if hidden == 1 { "it can" } else { "they can" },
+            if hidden == 1 { "it" } else { "them" }
+        )
+    }
+
     fn use_system_of(&self, args: &Value) -> Result<(), String> {
         if args.get("room").and_then(|r| r.as_str()).is_none() {
             return Ok(());
@@ -1006,7 +1046,16 @@ impl Mcp {
                 // Take turns between the sources, so a source with many hits (the free archive) can't
                 // crowd out a connected streaming service that comes later in the order.
                 let mut lists: Vec<std::vec::IntoIter<Item>> = vec![];
+                let playable_only = self.only_playable_for(a);
+                let mut hidden = 0;
                 for v in per_source {
+                    let v = if playable_only {
+                        let (kept, n) = crate::sources::only_playable_here(v);
+                        hidden += n;
+                        kept
+                    } else {
+                        v
+                    };
                     let (kept, unknown) = crate::years::keep(v, years);
                     no_year += unknown;
                     lists.push(kept.into_iter());
@@ -1033,6 +1082,9 @@ impl Mcp {
                     }
                     _ => self.list_text("r", &found, "Nothing found."),
                 };
+                if hidden > 0 {
+                    text.push_str(&Self::hidden_note(hidden));
+                }
                 if years.is_some() && no_year > 0 {
                     let (n, s) = (no_year, if no_year == 1 { "" } else { "s" });
                     text.push_str(&format!("\n({n} result{s} left out because the source doesn't say what year {} from.)", if no_year == 1 { "it's" } else { "they're" }));
@@ -2486,6 +2538,37 @@ mod unit {
         m.b.lock().config.mcp.allow_control = false;
         assert!(tool(&m, "playback", json!({"room": "Study speaker", "action": "pause"})).0.contains("only lets assistants look"));
         m.b.lock().config.mcp.allow_control = true;
+        crate::cast_play::set_switch(&m.b, &crate::backend::Waker::none(), false);
+    }
+
+    #[test]
+    fn a_cast_device_or_this_computer_is_shown_only_what_plays_there() {
+        let m = link();
+        m.b.lock().config.cast_play = true;
+        crate::cast_play::tick(&m.b, &crate::backend::Waker::none());
+        ok(&m, "add_station", json!({"name": "Marlow FM", "url": "http://stream.example.com/marlow.mp3"}));
+        assert!(wait_for(5, || m.b.lock().config.stations.iter().any(|s| s.name == "Marlow FM")));
+        let titles = |v: &Value| v["structuredContent"]["items"].as_array().unwrap().iter().map(|i| i["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let call = |args: Value| rpc(&m, 1, "tools/call", json!({"name": "search", "arguments": args}))["result"].clone();
+        // With a Sonos room nothing is left out.
+        let everything = call(json!({"query": "Marlow", "room": "Study"}));
+        assert!(!everything["content"][0]["text"].as_str().unwrap().contains("left out"), "{everything}");
+        let all = titles(&everything);
+        assert!(all.len() > 1 && all.iter().any(|t| t == "Marlow FM"), "{all:?}");
+        // With a Cast device only what it can play is listed, and the text says what was left out.
+        let cast = call(json!({"query": "Marlow", "room": "Study speaker"}));
+        assert!(!titles(&cast).iter().any(|t| t == "Marlow Quartet" || t == "Low Tide Sessions"), "the speakers' own library is left out: {cast}");
+        assert!(titles(&cast).iter().any(|t| t == "Marlow FM"));
+        assert!(cast["content"][0]["text"].as_str().unwrap().contains("left out"), "{cast}");
+        // Asking for everything, or switching it on, brings the rest back.
+        assert_eq!(titles(&call(json!({"query": "Marlow", "room": "Study speaker", "show_everything": true}))), all);
+        m.b.lock().config.show_everything = true;
+        assert_eq!(titles(&call(json!({"query": "Marlow", "room": "Study speaker"}))), all);
+        m.b.lock().config.show_everything = false;
+        // Browsing leaves out a streaming service's own list at the top level.
+        let root_all = titles(&rpc(&m, 2, "tools/call", json!({"name": "browse", "arguments": {"room": "Study"}}))["result"]);
+        let root_cast = titles(&rpc(&m, 3, "tools/call", json!({"name": "browse", "arguments": {"room": "Study speaker"}}))["result"]);
+        assert!(root_cast.len() <= root_all.len());
         crate::cast_play::set_switch(&m.b, &crate::backend::Waker::none(), false);
     }
 

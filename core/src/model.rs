@@ -1183,6 +1183,16 @@ impl AppState {
     pub fn local_target(&self) -> bool {
         self.local.is_some() && self.selected_group.as_deref().is_some_and(crate::local_play::is_local)
     }
+    /// Is the place picked to play This computer or a Cast device? Both play only what
+    /// `sources::local_address` accepts, so lists can leave out the rest (see `playable_only`).
+    pub fn limited_target(&self) -> bool {
+        self.local_target() || self.cast.is_some() && self.selected_group.as_deref().is_some_and(crate::cast_play::is_cast)
+    }
+    /// Should lists and searches show only what can play on the picked place? Yes on This computer
+    /// or a Cast device unless *Show everything* is on; never with a Sonos room picked.
+    pub fn playable_only(&self) -> bool {
+        self.limited_target() && !self.config.show_everything
+    }
     /// The places to play that are not part of any speaker system, in the order the sidebar lists
     /// them below the systems. Add a new kind of place (another `PlaceKind`) by pushing it here.
     pub fn places(&self) -> Vec<Place> {
@@ -1442,6 +1452,11 @@ mod unit {
             s.ensure_selection();
             assert!(s.selected_place().is_some(), "system {active} must not drop the place");
         }
+        // Lists leave out what the picked place can't play, unless told to show everything.
+        assert!(s.limited_target() && s.playable_only());
+        s.config.show_everything = true;
+        assert!(s.limited_target() && !s.playable_only());
+        s.config.show_everything = false;
         // Switching the experiment off puts a room back.
         s.local = None;
         s.ensure_selection();
