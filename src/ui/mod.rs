@@ -779,80 +779,6 @@ impl App {
     }
 
     fn sidebar(&mut self, ui: &mut egui::Ui, s: &AppState) {
-        // Brand mark: a soft gradient orb and the app's name.
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-            ui.painter().circle_filled(r.center(), 15.0, ACCENT());
-            ui.painter().circle_filled(r.center() + vec2(4.0, -4.0), 8.0, Color32::from_rgb(255, 196, 140));
-            ui.painter().circle_stroke(r.center(), 15.0, Stroke::new(1.0_f32, Color32::from_white_alpha(40)));
-            ui.add_space(2.0);
-            ui.label(RichText::new(t!("Roomtone")).size(20.0).strong().color(TEXT()));
-        });
-        ui.add_space(22.0);
-
-        let mut items: Vec<(View, Icon, &str)> = vec![
-            (View::Home, Icon::Home, t!("Home")),
-            (View::Search, Icon::Search, t!("Search")),
-            (View::Favorites, Icon::Star, t!("Favorites")),
-            (View::Playlists, Icon::Playlist, t!("Playlists")),
-            (View::Library, Icon::Library, t!("Music Library")),
-            (View::Radio, Icon::Radio, t!("Radio")),
-            (View::Inputs, Icon::Input, t!("Line-In & TV")),
-            (View::Scenes, Icon::Sliders, t!("Scenes")),
-            (View::Alarms, Icon::Alarm, t!("Alarms")),
-            (View::Settings, Icon::Gear, t!("Settings")),
-        ];
-        // Alarms and Scenes are pages people may not use; Settings can hide them.
-        items.retain(|(v, _, _)| match v {
-            View::Alarms => s.config.alarms_shown(),
-            View::Scenes => s.config.scenes_shown(),
-            _ => true,
-        });
-        for (view, icon, label) in items {
-            let active = self.view == view || (view == View::Settings && matches!(self.view, View::Room(_)));
-            if nav_item(ui, icon, label, active).clicked() {
-                self.go(view);
-            }
-        }
-
-        ui.add_space(18.0);
-        ui.label(RichText::new(t!("SYSTEMS")).size(11.0).color(TEXT_FAINT()).strong());
-        ui.add_space(4.0);
-        let labels = s.system_labels();
-        for (i, h) in s.households.iter().enumerate() {
-            let label = labels[i].title.clone();
-            let playing = h.groups.iter().filter(|g| g.now.transport == Transport::Playing).count();
-            // Systems of one kind that share a default title are told apart by their rooms.
-            let rooms = if labels[i].hint.is_empty() { tn!(h.rooms.len(), "1 room", "{n} rooms").to_string() } else { labels[i].hint.clone() };
-            let sub = format!("{}{}", rooms, if playing > 0 { format!(" · {}", tn!(playing, "1 playing", "{n} playing")) } else { String::new() });
-            let item = system_item(ui, &label, &sub, h.system, i == s.active);
-            if item.clicked() {
-                self.pick_household = Some(i);
-                self.stack.clear();
-            }
-            item.context_menu(|ui| {
-                if ui.button(t!("Rename this system…")).clicked() {
-                    self.rename_system = Some((h.id.clone(), if labels[i].custom { label.clone() } else { String::new() }));
-                    ui.close();
-                }
-            });
-        }
-
-        // Places to play that are not speaker systems (This computer; more kinds can join the list in
-        // `AppState::places`). They stay here whichever system is shown.
-        let places = s.places();
-        if !places.is_empty() {
-            ui.add_space(14.0);
-            ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
-            ui.add_space(4.0);
-            for p in &places {
-                let active = s.selected_group.as_deref() == Some(p.group_id.as_str());
-                if place_item(ui, p, active).clicked() {
-                    self.select = Some(p.group_id.clone());
-                }
-            }
-        }
-
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let (dot, text) = match s.phase {
                 Phase::Searching => (TEXT_DIM(), t!("Looking for speakers…").to_string()),
@@ -883,6 +809,84 @@ impl App {
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t!("Show your speakers and their status")).clicked() {
                 self.speakers_open = true;
             }
+            // Everything above the status line scrolls, so PLACES stays reachable in a short window.
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                egui::ScrollArea::vertical().id_salt("sidebar_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                    // Brand mark: a soft gradient orb and the app's name.
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+                        ui.painter().circle_filled(r.center(), 15.0, ACCENT());
+                        ui.painter().circle_filled(r.center() + vec2(4.0, -4.0), 8.0, Color32::from_rgb(255, 196, 140));
+                        ui.painter().circle_stroke(r.center(), 15.0, Stroke::new(1.0_f32, Color32::from_white_alpha(40)));
+                        ui.add_space(2.0);
+                        ui.label(RichText::new(t!("Roomtone")).size(20.0).strong().color(TEXT()));
+                    });
+                    ui.add_space(22.0);
+
+                    let mut items: Vec<(View, Icon, &str)> = vec![
+                        (View::Home, Icon::Home, t!("Home")),
+                        (View::Search, Icon::Search, t!("Search")),
+                        (View::Favorites, Icon::Star, t!("Favorites")),
+                        (View::Playlists, Icon::Playlist, t!("Playlists")),
+                        (View::Library, Icon::Library, t!("Music Library")),
+                        (View::Radio, Icon::Radio, t!("Radio")),
+                        (View::Inputs, Icon::Input, t!("Line-In & TV")),
+                        (View::Scenes, Icon::Sliders, t!("Scenes")),
+                        (View::Alarms, Icon::Alarm, t!("Alarms")),
+                        (View::Settings, Icon::Gear, t!("Settings")),
+                    ];
+                    // Alarms and Scenes are pages people may not use; Settings can hide them.
+                    items.retain(|(v, _, _)| match v {
+                        View::Alarms => s.config.alarms_shown(),
+                        View::Scenes => s.config.scenes_shown(),
+                        _ => true,
+                    });
+                    for (view, icon, label) in items {
+                        let active = self.view == view || (view == View::Settings && matches!(self.view, View::Room(_)));
+                        if nav_item(ui, icon, label, active).clicked() {
+                            self.go(view);
+                        }
+                    }
+
+                    ui.add_space(18.0);
+                    ui.label(RichText::new(t!("SYSTEMS")).size(11.0).color(TEXT_FAINT()).strong());
+                    ui.add_space(4.0);
+                    let labels = s.system_labels();
+                    for (i, h) in s.households.iter().enumerate() {
+                        let label = labels[i].title.clone();
+                        let playing = h.groups.iter().filter(|g| g.now.transport == Transport::Playing).count();
+                        // Systems of one kind that share a default title are told apart by their rooms.
+                        let rooms = if labels[i].hint.is_empty() { tn!(h.rooms.len(), "1 room", "{n} rooms").to_string() } else { labels[i].hint.clone() };
+                        let sub = format!("{}{}", rooms, if playing > 0 { format!(" · {}", tn!(playing, "1 playing", "{n} playing")) } else { String::new() });
+                        let item = system_item(ui, &label, &sub, h.system, i == s.active);
+                        if item.clicked() {
+                            self.pick_household = Some(i);
+                            self.stack.clear();
+                        }
+                        item.context_menu(|ui| {
+                            if ui.button(t!("Rename this system…")).clicked() {
+                                self.rename_system = Some((h.id.clone(), if labels[i].custom { label.clone() } else { String::new() }));
+                                ui.close();
+                            }
+                        });
+                    }
+
+                    // Places to play that are not speaker systems (This computer; more kinds can join the list in
+                    // `AppState::places`). They stay here whichever system is shown.
+                    let places = s.places();
+                    if !places.is_empty() {
+                        ui.add_space(14.0);
+                        ui.label(RichText::new(t!("PLACES")).size(11.0).color(TEXT_FAINT()).strong());
+                        ui.add_space(4.0);
+                        for p in &places {
+                            let active = s.selected_group.as_deref() == Some(p.group_id.as_str());
+                            if place_item(ui, p, active).clicked() {
+                                self.select = Some(p.group_id.clone());
+                            }
+                        }
+                    }
+                });
+            });
         });
     }
 

@@ -159,6 +159,8 @@ pub enum Cmd {
     SetLocalPlay(bool),
     /// Switch playing on Google Cast devices (experimental) on or off.
     SetCastPlay(bool),
+    /// Show music that can't play on This computer or a Cast device as well (see `show_everything`).
+    SetShowEverything(bool),
     /// Ask a stream's address what it says about its sound.
     ProbeStream(String),
     SetVolumeStep(u8),
@@ -1593,6 +1595,7 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         | Cmd::SetProbeStreams(_)
         | Cmd::SetLocalPlay(_)
         | Cmd::SetCastPlay(_)
+        | Cmd::SetShowEverything(_)
         | Cmd::ProbeStream(_)
         | Cmd::SetVolumeStep(_)
         | Cmd::SetFeature(..)
@@ -2865,6 +2868,11 @@ fn run_common(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<Option<Cmd>, String>
         }
         Cmd::SetCastPlay(on) => {
             crate::cast_play::set_switch(b, ctx, on);
+            save(b);
+            Ok(None)
+        }
+        Cmd::SetShowEverything(on) => {
+            b.lock().config.show_everything = on;
             save(b);
             Ok(None)
         }

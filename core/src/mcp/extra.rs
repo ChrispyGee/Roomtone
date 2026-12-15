@@ -12,7 +12,7 @@ pub(super) fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         (
             "browse",
             "Open the music sources step by step. Without a ref, lists the top level (favorites, playlists, the system's library, this computer's music, radio, podcasts, Internet Archive, connected services). Pass a ref from a previous browse to open it; play a ref with play.",
-            json!({"type": "object", "properties": {"ref": reff, "room": room, "computer": {"type": "string", "description": "Browse the music held by Roomtone on this computer (its home-network address) instead, whichever system is selected. Needs sharing switched on there. Songs it lists can be played with resolve_address and the same computer."}}}),
+            json!({"type": "object", "properties": {"ref": reff, "room": room, "show_everything": {"type": "boolean", "description": "With This computer or a Cast device as the room, lists leave out what only a Sonos speaker can play (streaming services, Sonos Radio) unless this is true or Show everything is on in Settings."}, "computer": {"type": "string", "description": "Browse the music held by Roomtone on this computer (its home-network address) instead, whichever system is selected. Needs sharing switched on there. Songs it lists can be played with resolve_address and the same computer."}}}),
             false,
         ),
         ("list_scenes", "The scenes saved in the app (each is a one-click set-up: rooms, volumes, what to play, a sleep timer).", json!({"type": "object", "properties": {}}), false),
@@ -373,8 +373,8 @@ impl Mcp {
             "browse" => match str_arg("ref") {
                 None => {
                     self.use_system_of(a)?;
-                    let root = self.browse_root();
-                    Ok(self.list_text("b", &root, "Nothing to browse yet."))
+                    let (root, hidden) = self.playable_part(a, self.browse_root());
+                    Ok(format!("{}{}", self.list_text("b", &root, "Nothing to browse yet."), if hidden > 0 { Self::hidden_note(hidden) } else { String::new() }))
                 }
                 Some(r) => {
                     let item = self.item_by_ref(&r)?;
@@ -382,8 +382,8 @@ impl Mcp {
                         return Ok(format!("“{}” is something to play, not a folder. Use play with ref {r}.", item.title));
                     }
                     self.use_system_of(a)?;
-                    let items = self.fetch(&item.id)?;
-                    Ok(format!("{}:\n{}", item.title, self.list_text("b", &items, "Nothing here.")))
+                    let (items, hidden) = self.playable_part(a, self.fetch(&item.id)?);
+                    Ok(format!("{}:\n{}{}", item.title, self.list_text("b", &items, "Nothing here."), if hidden > 0 { Self::hidden_note(hidden) } else { String::new() }))
                 }
             },
             "list_scenes" => {

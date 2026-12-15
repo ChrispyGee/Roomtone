@@ -213,6 +213,28 @@ pub fn local_address(item: &Item) -> Result<LocalAddress, String> {
     })
 }
 
+/// Can only a Sonos speaker play this? It is the test behind *Plays on Sonos speakers only* and
+/// behind hiding such music while the place to play is This computer or a Cast device (both play
+/// exactly what [`local_address`] accepts). A list to open counts as speaker-only when it is a
+/// streaming service's own list or lives in the speakers' own library (artists, albums, folders,
+/// playlists, Sonos Radio); Roomtone's own lists (radio, podcasts, the Internet Archive, this
+/// computer's library, favorites) may hold something that plays, so they stay.
+pub fn speakers_only(item: &Item) -> bool {
+    if item.is_container {
+        ["SVC:", "FVSVC:", "A:", "S:", "SQ:", "R:"].iter().any(|p| item.id.starts_with(p))
+    } else {
+        local_address(item).is_err()
+    }
+}
+
+/// Keep only what can play on This computer or a Cast device, and say how many were left out.
+pub fn only_playable_here(items: Vec<Item>) -> (Vec<Item>, usize) {
+    let total = items.len();
+    let kept: Vec<Item> = items.into_iter().filter(|i| !speakers_only(i)).collect();
+    let hidden = total - kept.len();
+    (kept, hidden)
+}
+
 fn from_any_service(item: &Item) -> bool {
     service_of_item(item).is_some() || item.meta.contains("SA_RINCON") && !item.meta.contains("SA_RINCON65031_")
 }
@@ -488,6 +510,22 @@ mod unit {
         let tracks = tracks_for(&song, &Config::default()).unwrap();
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].title, "A");
+    }
+
+    #[test]
+    fn only_what_plays_off_the_speakers_is_kept_for_this_computer_and_cast() {
+        let radio = Item { uri: "x-rincon-mp3radio://stream.example.com/a".into(), title: "Radio".into(), ..Default::default() };
+        let web = Item { uri: "https://example.com/ep.mp3".into(), title: "Episode".into(), ..Default::default() };
+        let spotify = Item { uri: "x-sonos-spotify:abc".into(), title: "Song".into(), ..Default::default() };
+        let share = Item { uri: "x-file-cifs://nas/a.mp3".into(), title: "Share".into(), ..Default::default() };
+        let svc = Item { id: "SVC:204/".into(), is_container: true, title: "Apple Music".into(), ..Default::default() };
+        let show = Item { id: "POD:FEED/x".into(), is_container: true, title: "Show".into(), ..Default::default() };
+        let mine = Item { id: "LOCAL:ALBUM/a".into(), is_container: true, title: "Album".into(), ..Default::default() };
+        let sonos_album = Item { id: "A:ALBUM/1".into(), is_container: true, title: "Sonos album".into(), ..Default::default() };
+        let playlist = Item { id: "SQ:3".into(), is_container: true, title: "Playlist".into(), ..Default::default() };
+        let (kept, hidden) = only_playable_here(vec![radio, web, spotify, share, svc, show, mine, sonos_album, playlist]);
+        assert_eq!(kept.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Radio", "Episode", "Show", "Album"]);
+        assert_eq!(hidden, 5);
     }
 
     fn item(uri: &str) -> Item {
