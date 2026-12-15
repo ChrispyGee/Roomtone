@@ -782,6 +782,25 @@ pub struct Toast {
     pub error: bool,
 }
 
+/// What kind of place it is (drawn differently in the sidebar).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceKind {
+    /// This computer's own speakers (see `local_play`).
+    Computer,
+}
+
+/// A place to play that is not a speaker system: one position, one queue, whichever system is shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub kind: PlaceKind,
+    /// The group id picked to play there (`AppState::selected_group` holds it while it is the target).
+    pub group_id: String,
+    pub name: String,
+    /// One short line: what is playing, or what the place is.
+    pub line: String,
+    pub playing: bool,
+}
+
 pub struct AppState {
     pub phase: Phase,
     pub households: Vec<Household>,
@@ -1151,6 +1170,29 @@ impl AppState {
     pub fn local_target(&self) -> bool {
         self.local.is_some() && self.selected_group.as_deref().is_some_and(crate::local_play::is_local)
     }
+    /// The places to play that are not part of any speaker system, in the order the sidebar lists
+    /// them below the systems. Add a new kind of place (another `PlaceKind`) by pushing it here.
+    pub fn places(&self) -> Vec<Place> {
+        let mut out = vec![];
+        if let Some(h) = &self.local {
+            for g in &h.groups {
+                let line = if g.now.is_empty() {
+                    crate::t!("This computer's speakers").to_string()
+                } else if g.now.artist.is_empty() {
+                    g.now.title.clone()
+                } else {
+                    format!("{} · {}", g.now.title, g.now.artist)
+                };
+                out.push(Place { kind: PlaceKind::Computer, group_id: g.id.clone(), name: h.group_name(g), line, playing: g.now.transport == Transport::Playing });
+            }
+        }
+        out
+    }
+    /// Is the selected room one of the places (not a room of a speaker system)?
+    pub fn selected_place(&self) -> Option<Place> {
+        let sel = self.selected_group.as_deref()?;
+        self.places().into_iter().find(|p| p.group_id == sel)
+    }
     pub fn any_ip(&self) -> Option<String> {
         self.household().and_then(|h| h.rooms.first()).map(|r| r.ip.clone())
     }
@@ -1175,11 +1217,15 @@ impl AppState {
         }
     }
     pub fn ensure_selection(&mut self) {
+        // A place (This computer) stays picked whichever system is shown, even with none found.
+        if self.selected_place().is_some() {
+            return;
+        }
         let Some(h) = self.households.get(self.active) else {
             self.selected_group = None;
             return;
         };
-        let valid = self.selected_group.as_ref().is_some_and(|s| h.groups.iter().any(|g| &g.id == s) || (self.local.is_some() && crate::local_play::is_local(s)));
+        let valid = self.selected_group.as_ref().is_some_and(|s| h.groups.iter().any(|g| &g.id == s));
         if !valid {
             let pick = h.groups.iter().find(|g| g.now.transport == Transport::Playing).or(h.groups.first());
             self.selected_group = pick.map(|g| g.id.clone());
@@ -1366,6 +1412,32 @@ mod unit {
         assert_eq!(s.linked_with("A"), Some("Z"));
         assert_eq!(s.linked_with("Z"), Some("A"));
         assert_eq!(s.linked_with("CCC"), None);
+    }
+
+    #[test]
+    fn a_place_stays_picked_whichever_system_is_shown() {
+        let mut other = home();
+        other.id = "HH2".into();
+        let mut s = AppState { households: vec![home(), other], local: Some(crate::local_play::household()), ..Default::default() };
+        assert_eq!(s.places().len(), 1);
+        assert!(s.selected_place().is_none());
+        s.selected_group = Some(crate::local_play::GROUP_ID.into());
+        assert!(s.local_target());
+        assert_eq!(s.selected_place().map(|p| p.kind), Some(PlaceKind::Computer));
+        for active in [0, 1] {
+            s.active = active;
+            s.ensure_selection();
+            assert!(s.selected_place().is_some(), "system {active} must not drop the place");
+        }
+        // Switching the experiment off puts a room back.
+        s.local = None;
+        s.ensure_selection();
+        assert!(s.selected_place().is_none());
+        assert_eq!(s.selected_group.as_deref(), Some("A"));
+        // With no system found the place is still usable.
+        let mut alone = AppState { local: Some(crate::local_play::household()), selected_group: Some(crate::local_play::GROUP_ID.into()), ..Default::default() };
+        alone.ensure_selection();
+        assert!(alone.local_target());
     }
 
     #[test]
