@@ -34,6 +34,8 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- **Searching a streaming service no longer shows the same artist, album, song or playlist twice.** Spotify repeats its top three hits at the end of each list, so a search for "beth orton" showed *Beth Orton*, *PJ Harvey* and *Beth Gibbons* twice. A repeat within one reply is now dropped. Found by running the search through the assistant link on the real Spotify sign-in: 18 entries per list, 15 different. Checked by a test and by building; **not yet seen on screen**.
+
 - The window could freeze for good on the Now Playing page, with the Stream Deck link going dead as well. The song-quality row asked for the app's state a second time while the window already had it. Seen as a hung 0.9.7 on a Mac; the fix is checked by building, tests and a look at Now Playing in the demo.
 - Clicking an internet radio station that is off the air (or isn't a stream the speakers can play) said "SetAVTransportURI was refused (HTTP 500, code 714)". It now says the station isn't broadcasting right now and to try another, with the speaker's own error kept at the end for diagnosis, and the same message no longer shows twice when you click twice. Checked with unit tests and in the demo; not tried on real speakers.
 
