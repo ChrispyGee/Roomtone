@@ -275,7 +275,10 @@ fn to_item(acc: &Account, n: roxmltree::Node) -> Option<Item> {
 
 fn items_from(acc: &Account, xml: &str) -> Vec<Item> {
     let Ok(doc) = roxmltree::Document::parse(xml) else { return vec![] };
-    doc.descendants().filter(|n| matches!(n.tag_name().name(), "mediaCollection" | "mediaMetadata")).filter_map(|n| to_item(acc, n)).collect()
+    // A service can list the same item twice in one reply (Spotify repeats its top few artists at the end
+    // of an artist search), so an item whose id has already come up is left out.
+    let mut seen = std::collections::HashSet::new();
+    doc.descendants().filter(|n| matches!(n.tag_name().name(), "mediaCollection" | "mediaMetadata")).filter_map(|n| to_item(acc, n)).filter(|i| seen.insert(i.id.clone())).collect()
 }
 
 /// Open a folder of the service ("root" for its home).
@@ -745,6 +748,17 @@ mod unit {
         assert!(track.uri.starts_with("x-sonos-spotify:track%3a5?sid=9"));
         assert!(track.meta.contains("SA_RINCON2311_X_#Svc2311-0-Token"), "9 × 256 + 7 = 2311");
         assert_eq!(track.source, "svc:9");
+    }
+
+    #[test]
+    fn an_item_a_service_lists_twice_in_one_reply_shows_once() {
+        let xml = r#"<r>
+<mediaCollection><id>artist:1</id><itemType>artist</itemType><title>Beth Orton</title></mediaCollection>
+<mediaCollection><id>artist:2</id><itemType>artist</itemType><title>PJ Harvey</title></mediaCollection>
+<mediaCollection><id>artist:1</id><itemType>artist</itemType><title>Beth Orton</title></mediaCollection>
+</r>"#;
+        let items = items_from(&spotify(), xml);
+        assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Beth Orton", "PJ Harvey"], "first sighting kept, order unchanged");
     }
 
     #[test]
