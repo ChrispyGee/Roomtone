@@ -378,7 +378,15 @@ pub fn search(acc: &Account, term: &str) -> Result<Vec<Item>, String> {
             return Err(e);
         }
     }
-    Ok(out)
+    Ok(without_repeats(out))
+}
+
+/// Each search category is asked on its own, and a service can answer more than one of them with the
+/// same item (Spotify's search lists its top few hits of every kind again at the end of each list), so
+/// an item whose id has already come up is left out, keeping the first and the order.
+fn without_repeats(items: Vec<Item>) -> Vec<Item> {
+    let mut seen = std::collections::HashSet::new();
+    items.into_iter().filter(|i| seen.insert(i.id.clone())).collect()
 }
 
 #[cfg(test)]
@@ -759,6 +767,17 @@ mod unit {
 </r>"#;
         let items = items_from(&spotify(), xml);
         assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Beth Orton", "PJ Harvey"], "first sighting kept, order unchanged");
+    }
+
+    #[test]
+    fn an_item_two_search_categories_both_return_shows_once() {
+        let reply = |ids: &[(&str, &str)]| -> String {
+            format!("<r>{}</r>", ids.iter().map(|(id, t)| format!("<mediaCollection><id>{id}</id><itemType>artist</itemType><title>{t}</title></mediaCollection>")).collect::<String>())
+        };
+        let mut all = items_from(&spotify(), &reply(&[("artist:1", "Beth Orton"), ("artist:2", "PJ Harvey"), ("artist:3", "Beth Gibbons")]));
+        all.extend(items_from(&spotify(), &reply(&[("artist:1", "Beth Orton"), ("artist:3", "Beth Gibbons"), ("artist:4", "Beth Hart")])));
+        let kept = without_repeats(all);
+        assert_eq!(kept.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Beth Orton", "PJ Harvey", "Beth Gibbons", "Beth Hart"]);
     }
 
     #[test]
