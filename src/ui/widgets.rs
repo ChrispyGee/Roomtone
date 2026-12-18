@@ -46,6 +46,7 @@ pub enum Icon {
     Services,
     Folder,
     Filter,
+    Cast,
 }
 
 struct Pen<'a> {
@@ -273,6 +274,13 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
         Icon::Folder => {
             pen.closed(&[(3.0, 6.0), (9.5, 6.0), (11.5, 8.5), (21.0, 8.5), (21.0, 19.0), (3.0, 19.0)]);
         }
+        Icon::Cast => {
+            // A screen with waves coming in at the corner.
+            pen.line(&[(3.0, 8.5), (3.0, 5.5), (21.0, 5.5), (21.0, 18.5), (14.5, 18.5)]);
+            pen.arc(3.5, 19.0, 5.0, -90.0, 0.0);
+            pen.arc(3.5, 19.0, 10.0, -90.0, 0.0);
+            pen.dot(3.5, 19.0, 1.4);
+        }
         Icon::Filter => {
             pen.line(&[(4.0, 7.0), (20.0, 7.0)]);
             pen.line(&[(7.0, 12.0), (17.0, 12.0)]);
@@ -359,6 +367,7 @@ pub fn icon_name(icon: Icon) -> String {
         Icon::Services => t!("Music services"),
         Icon::Folder => t!("Folder"),
         Icon::Filter => t!("Filter"),
+        Icon::Cast => t!("Cast device"),
     }
     .to_string()
 }

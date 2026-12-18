@@ -111,12 +111,14 @@ impl App {
             ui.label(RichText::new(subtitle).size(14.0).color(TEXT_DIM()));
         }
         // Playing on this computer reaches far fewer sources than the speakers do; say so up front.
-        if self.local_target && matches!(self.view, View::Home | View::Search | View::Favorites | View::Playlists | View::Library | View::Radio) {
+        if (self.local_target || self.cast_target) && matches!(self.view, View::Home | View::Search | View::Favorites | View::Playlists | View::Library | View::Radio) {
             ui.add_space(4.0);
             ui.label(
-                RichText::new(t!(
-                    "Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers."
-                ))
+                RichText::new(if self.cast_target {
+                    t!("Playing on a Cast device: only radio, podcasts, the Internet Archive and your computer's songs can play there. Everything else plays on your Sonos speakers.")
+                } else {
+                    t!("Playing on this computer: only radio, podcasts, the Internet Archive and your computer's songs can play here. Everything else plays on your Sonos speakers.")
+                })
                 .size(12.5)
                 .color(ACCENT()),
             );
@@ -447,7 +449,8 @@ impl App {
 
     /// While This computer is the place to play: is this something only a speaker can play?
     fn speaker_only(&self, item: &Item) -> bool {
-        self.local_target && if item.is_container { item.id.starts_with("SVC:") || item.id.starts_with("FVSVC:") } else { crate::sources::local_address(item).is_err() }
+        (self.local_target || self.cast_target)
+            && if item.is_container { item.id.starts_with("SVC:") || item.id.starts_with("FVSVC:") } else { crate::sources::local_address(item).is_err() }
     }
 
     fn play(&mut self, gid: Option<&str>, item: &Item, how: PlayHow) {
@@ -792,13 +795,17 @@ impl App {
 
     fn service_cards(&mut self, ui: &mut Ui, s: &AppState) {
         section_title(ui, t!("Streaming services"));
-        let local = s.local_target();
+        let local = s.local_target() || s.cast_target();
         if local {
             ui.label(RichText::new(t!("Plays on Sonos speakers only")).size(12.5).color(TEXT_DIM()));
             ui.label(
-                RichText::new(t!("This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service."))
-                    .size(12.0)
-                    .color(TEXT_FAINT()),
+                RichText::new(if s.cast_target() {
+                    t!("A Cast device plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.")
+                } else {
+                    t!("This computer plays radio, podcasts, Internet Archive and the songs in your library. Pick a speaker to play a streaming service.")
+                })
+                .size(12.0)
+                .color(TEXT_FAINT()),
             );
             ui.add_space(8.0);
         }

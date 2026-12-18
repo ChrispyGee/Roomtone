@@ -148,6 +148,8 @@ pub struct App {
     current_group: Option<String>,
     /// This computer is the place to play (so speaker-only music is dimmed).
     local_target: bool,
+    /// A Cast device is the place to play (it reaches the same few sources as This computer).
+    cast_target: bool,
     /// Saved favorites this frame: (address, favorite id) on the speakers, and ids kept in the app.
     speaker_favs: Vec<(String, String)>,
     app_favs: std::collections::HashSet<String>,
@@ -331,6 +333,7 @@ impl App {
             merged_source: 0,
             current_group: None,
             local_target: false,
+            cast_target: false,
             speaker_favs: vec![],
             app_favs: Default::default(),
             notes: vec![],
@@ -969,7 +972,8 @@ impl App {
             .stroke(if selected { Stroke::new(1.5_f32, ACCENT().gamma_multiply(0.8)) } else { Stroke::NONE })
             .inner_margin(12.0);
         let mut inner_hot = false;
-        let is_local = crate::local_play::is_local(&g.id);
+        let is_cast = crate::cast_play::is_cast(&g.id);
+        let is_local = crate::local_play::is_local(&g.id) || is_cast;
         let resp = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -986,7 +990,9 @@ impl App {
                     let w = ui.available_width() - if arrange.is_some() { 84.0 } else { 44.0 };
                     ui.add_space(3.0);
                     clipped_label(ui, &h.group_name(g), 15.0, TEXT(), w, true);
-                    let line = if g.now.is_empty() && is_local {
+                    let line = if g.now.is_empty() && is_cast {
+                        h.room(&g.coordinator).map(|r| r.model.clone()).filter(|m| !m.is_empty()).unwrap_or_else(|| t!("Cast device").to_string())
+                    } else if g.now.is_empty() && is_local {
                         t!("This computer's speakers").to_string()
                     } else if g.now.is_empty() {
                         t!("Nothing playing").to_string()
@@ -2654,6 +2660,7 @@ impl eframe::App for App {
             self.subscribed = s.config.podcasts.iter().map(|p| p.feed.clone()).collect();
             self.current_group = s.selected_group.clone();
             self.local_target = s.local_target();
+            self.cast_target = s.cast_target();
             self.speaker_favs = match s.browse.get("FV:2") {
                 Some(Browse::Ready(v)) => v.iter().filter(|f| !f.uri.is_empty()).map(|f| (f.uri.clone(), f.id.clone())).collect(),
                 _ => vec![],
@@ -2733,6 +2740,7 @@ fn place_item(ui: &mut egui::Ui, place: &Place, active: bool) -> egui::Response 
     ui.painter().rect_filled(badge, 8.0, ACCENT().gamma_multiply(if active { 0.9 } else { 0.25 }));
     let icon = match place.kind {
         PlaceKind::Computer => Icon::Speaker,
+        PlaceKind::Cast => Icon::Cast,
     };
     paint_icon(ui.painter(), Rect::from_center_size(badge.center(), vec2(16.0, 16.0)), icon, if active { Color32::BLACK } else { ACCENT() });
     let w = rect.width() - 48.0 - 22.0;
