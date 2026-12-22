@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.9.9] — 2026-12-22
+
+Playing on this computer and on Cast devices, a Features tab for every experimental switch, steadier connections, and sharing your music with the phone apps.
+
 ### Changed
 
 - **A Features tab in Settings holds every experimental switch.** *Show Alarms*, the now-playing display, lyrics, album years, stream details, *Play on this computer*, *Play on Cast devices*, *Allow installing updates* and *Allow changing speaker setup* are now rows of one *Features* tab, each tagged *Experimental* and off by default. A feature's own settings stay where they were and appear only while it is on (the now-playing display's address and room, the list of Cast devices found, the stereo-pair controls); *Update all speakers* is offered only while *Allow installing updates* is on. Your choices are kept. The words are in all six languages. Checked by building and running the tests, **not yet seen on screen**.
@@ -35,6 +39,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- **Library updates.** if-addrs 0.16, roxmltree 0.21.3, rustls 0.23.49 and socket2 0.6.7. rustls now marks the ring crypto provider deprecated (it lacks post-quantum key exchange); the Cast connection keeps using it as before.
 - **Speakers you can't reach no longer make the ones you can look silent.** Roomtone remembers every system you've used, including the shared office speakers. At home those can't be reached, and each check of them waited for a connection timeout, one after another, ahead of your home rooms; when it then tried to reconnect, one unreachable system counted as all of them failing and every room showed *Not answering*. Found when a Mac at home showed all six home rooms silent for over three hours although every one answered a ping in 4 ms and a request in 20 ms. Now a room that doesn't answer is asked again after 5 s, 10 s, 20 s and so on up to 2 minutes (the room in use within 10 s), each check runs on its own thread so a slow room holds up nothing, and a reconnect that finds some of your systems succeeds and marks only the missing ones. Tried on the same Mac: the six home rooms answered within a second of start-up while Reception and London Office were marked on their own; **a longer run and waking from sleep not yet watched**.
 - **Searching a streaming service no longer shows the same artist, album, song or playlist twice.** Spotify repeats its top three hits at the end of each list, so a search for "beth orton" showed *Beth Orton*, *PJ Harvey* and *Beth Gibbons* twice. An item that comes back from more than one search category is now shown once. Found by running the search through the assistant link on the real Spotify sign-in: 18 entries per list, 15 different. Checked by a test, and by repeating the same search on a build with the fix: 15 per list, all different. **The window itself not yet seen.**
 
