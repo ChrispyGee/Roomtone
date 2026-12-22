@@ -40,5 +40,10 @@ pub fn demo_backend() -> Backend {
     // The tests share one settings folder, and the test that names a system writes its name there
     // for a moment; a backend that starts in that moment would read it and call the system by it.
     b.lock().config.system_names.clear();
+    // Likewise the tests that set a volume limit: a backend starting then would find its volumes held down.
+    b.lock().config.volume_limits = Default::default();
+    // And the switches a test turns on (playing on Cast devices, on this computer).
+    b.lock().config.cast_play = false;
+    b.lock().config.local_play = false;
     b
 }
