@@ -2,7 +2,7 @@
 members = ["core"]
 
 [workspace.package]
-version = "0.9.8"
+version = "0.9.9"
 
 [package]
 name = "roomtone"
