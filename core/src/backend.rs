@@ -1736,25 +1736,26 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
         }
         Cmd::CreatePair(left, right) => {
             let ip = room_ip(&left)?;
-            speaker::create_pair(&ip, &left, &right)?;
+            settle_then(|| speaker::create_pair(&ip, &left, &right))?;
             after_layout_change(b)
         }
         Cmd::SplitPair(left) => {
             let ip = room_ip(&left)?;
             let map = need(b.lock().layout.as_ref().and_then(|l| l.pairs.iter().find(|p| p.left == left).map(|p| p.map.clone())), n_!("That stereo pair"))?;
-            speaker::split_pair(&ip, &map)?;
+            settle_then(|| speaker::split_pair(&ip, &map))?;
             after_layout_change(b)
         }
         Cmd::AddSatellites(bar, add) => {
             let ip = room_ip(&bar)?;
             let current = b.lock().layout.as_ref().and_then(|l| l.set_for(&bar).map(|h| h.map.clone())).unwrap_or_default();
-            speaker::add_satellites(&ip, &crate::layout::set_map(&bar, &current, &add))?;
+            let map = crate::layout::set_map(&bar, &current, &add);
+            settle_then(|| speaker::add_satellites(&ip, &map))?;
             after_layout_change(b)
         }
         Cmd::RemoveSatellites(bar, rooms) => {
             let ip = room_ip(&bar)?;
             for r in &rooms {
-                speaker::remove_satellite(&ip, r)?;
+                settle_then(|| speaker::remove_satellite(&ip, r))?;
             }
             after_layout_change(b)
         }
@@ -1863,6 +1864,31 @@ fn apply_fades(b: &Backend, list: &mut [Alarm]) {
 }
 
 /// After the speakers have been bonded or split: look at the rooms and the layout again.
+/// A speaker that has just changed how it is set up refuses the next change for a while (seen on a
+/// Beam, 2026-12-22: adding a rear speaker 8 s after removing one got HTTP 500, code 800; 20 s later
+/// the same request worked). Try again every few seconds for about half a minute before giving up.
+const SETTLE_TRIES: u32 = 8;
+const SETTLE_PAUSE: Duration = Duration::from_secs(4);
+
+fn settle_then(act: impl FnMut() -> Result<(), String>) -> Result<(), String> {
+    retry_while_settling(SETTLE_TRIES, SETTLE_PAUSE, act)
+}
+
+/// Run `act`, asking again after `pause` while the speaker answers HTTP 500 (up to `tries` times in
+/// all). Any other error, or the last one, is returned as it came.
+fn retry_while_settling(tries: u32, pause: Duration, mut act: impl FnMut() -> Result<(), String>) -> Result<(), String> {
+    let mut n = 1;
+    loop {
+        match act() {
+            Err(e) if n < tries && e.contains("HTTP 500") => {
+                n += 1;
+                thread::sleep(pause);
+            }
+            other => return other,
+        }
+    }
+}
+
 fn after_layout_change(b: &Backend) -> Result<(), String> {
     thread::sleep(Duration::from_millis(1500));
     refresh_topology(b)?;
@@ -4819,6 +4845,34 @@ fn events_manager(b: Backend, ctx: Waker) {
 #[cfg(test)]
 mod unit {
     use super::*;
+
+    #[test]
+    fn a_speaker_still_settling_after_a_layout_change_is_asked_again() {
+        let mut calls = 0;
+        let r = retry_while_settling(5, Duration::from_millis(1), || {
+            calls += 1;
+            if calls < 3 {
+                Err("AddHTSatellite was refused (HTTP 500, code 800)".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!((r, calls), (Ok(()), 3));
+        // Any other refusal comes straight back, and so does the last one.
+        let mut calls = 0;
+        let r = retry_while_settling(5, Duration::from_millis(1), || {
+            calls += 1;
+            Err("no route to host".into())
+        });
+        assert_eq!((r, calls), (Err("no route to host".to_string()), 1));
+        let mut calls = 0;
+        let r = retry_while_settling(3, Duration::from_millis(1), || {
+            calls += 1;
+            Err("AddHTSatellite was refused (HTTP 500, code 800)".into())
+        });
+        assert!(r.is_err() && calls == 3);
+    }
+
     use crate::test_support::{demo_backend, isolate, wait_for};
 
     #[test]
@@ -5217,6 +5271,36 @@ mod unit {
         eprintln!("after making it again: pairs={pairs_now} rooms={back:?}");
         assert_eq!(pairs_now, 1, "the pair is back");
         assert!(split_rooms.len() > back.len(), "the right speaker is hidden again");
+    }
+
+    /// **Changes real speakers** (and puts them back): takes the rear speakers (and sub) off a real soundbar and
+    /// adds them straight back, which a Beam refused for about 20 s (HTTP 500, code 800) before Roomtone asked again.
+    /// No audio. Needs a soundbar with satellites bonded and `ROOMTONE_BAR_TEST=1` (plus `HOME` set to a scratch folder):
+    /// `ROOMTONE_BAR_TEST=1 cargo test real_soundbar_remove_and_add_straight_away -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_soundbar_remove_and_add_straight_away() {
+        if std::env::var_os("ROOMTONE_BAR_TEST").is_none() {
+            eprintln!("Set ROOMTONE_BAR_TEST=1 to run this (it changes real speakers).");
+            return;
+        }
+        let t0 = Instant::now();
+        let step = |what: &str| eprintln!("[{:>5.1}s] {what}", t0.elapsed().as_secs_f32());
+        let b = Backend::start_with(Waker::none(), false, Options { serve_local_music: false, search_network: true });
+        let wait = Duration::from_secs(120);
+        assert!(wait_for(40, || b.lock().phase == Phase::Live && b.lock().households.iter().any(|h| h.system == System::S2)), "found the speakers");
+        b.send_and_wait(Cmd::LoadLayout, wait).unwrap();
+        let set = b.lock().layout.as_ref().expect("layout read").sets.first().cloned().expect("a soundbar with satellites to start from");
+        eprintln!("start: {} with {:?}", set.name, set.satellites.iter().map(|x| (&x.name, x.role)).collect::<Vec<_>>());
+        step("removing every satellite");
+        b.send_and_wait(Cmd::RemoveSatellites(set.bar.clone(), set.satellites.iter().map(|x| x.uuid.clone()).collect()), wait).unwrap();
+        step("adding them straight back");
+        let add: Vec<_> = set.satellites.iter().map(|x| (x.uuid.clone(), x.role)).collect();
+        b.send_and_wait(Cmd::AddSatellites(set.bar.clone(), add), wait).unwrap();
+        step("done");
+        b.send_and_wait(Cmd::LoadLayout, wait).unwrap();
+        let back = b.lock().layout.as_ref().unwrap().set_for(&set.bar).cloned().expect("the set is back");
+        assert_eq!(back.satellites.len(), set.satellites.len(), "every satellite is bonded again");
     }
 
     /// Plays a station from a service with no sign-in (TuneIn) on a real S2 room for a few seconds, quietly,
