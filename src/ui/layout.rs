@@ -79,33 +79,16 @@ impl App {
         if !h.is_set_up() {
             return;
         }
+        if !s.config.allow_layout {
+            return;
+        }
         experimental_title(ui, t!("Speaker setup"));
-        let mut allow = s.config.allow_layout;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 76.0).max(120.0));
-                    ui.label(RichText::new(t!("Allow changing speaker setup")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!("Make or split stereo pairs, and add a sub or rear speakers to a soundbar. Not tried on real speakers yet: it can clear a room's Trueplay tuning, and music in the rooms stops."))
-                            .size(12.0)
-                            .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut allow, t!("Allow changing speaker setup"));
-                });
-            });
-            if allow {
-                ui.separator();
+            {
                 self.layout_body(ui, s, h);
             }
         });
-        if allow != s.config.allow_layout {
-            self.send(Cmd::SetFeature(crate::config::Feature::Layout, allow));
-        }
     }
 
     fn layout_body(&mut self, ui: &mut Ui, s: &AppState, h: &Household) {

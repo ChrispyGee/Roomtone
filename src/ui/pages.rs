@@ -2746,10 +2746,10 @@ impl App {
             });
             ui.add_space(14.0);
         }
-        let names = [t!("About"), t!("Playback"), t!("Services"), t!("Speakers"), t!("Appearance"), t!("Assistants"), t!("Backups")];
+        let names = [t!("About"), t!("Playback"), t!("Services"), t!("Speakers"), t!("Appearance"), t!("Features"), t!("Assistants"), t!("Backups")];
         // Picture check: ROOMTONE_TEST_TAB=music (or services, speakers, appearance, assistants, backups) opens that tab.
         if let Ok(w) = std::env::var("ROOMTONE_TEST_TAB") {
-            if let Some(i) = ["about", "music", "services", "speakers", "appearance", "assistants", "backups"].iter().position(|n| *n == w.trim()) {
+            if let Some(i) = ["about", "music", "services", "speakers", "appearance", "features", "assistants", "backups"].iter().position(|n| *n == w.trim()) {
                 self.settings_tab = i;
             }
         }
@@ -2758,9 +2758,9 @@ impl App {
         }
         ui.add_space(16.0);
         set_title_mode(match self.settings_tab {
-            0 | 5 => TitleMode::Hidden,
+            0 | 6 => TitleMode::Hidden,
             // Backups has one card, or two when there are several systems to keep in step.
-            6 if s.households.len() < 2 => TitleMode::Hidden,
+            7 if s.households.len() < 2 => TitleMode::Hidden,
             _ => TitleMode::Compact,
         });
         match self.settings_tab {
@@ -2782,25 +2782,15 @@ impl App {
                 self.history_card(ui, s);
                 ui.add_space(14.0);
                 self.frame_card(ui, s);
-                ui.add_space(14.0);
-                self.lyrics_card(ui, s);
-                ui.add_space(14.0);
-                self.look_up_years_card(ui, s);
-                ui.add_space(14.0);
-                self.probe_streams_card(ui, s);
-                if s.local_available && crate::local_play::pro_unlocked() {
-                    ui.add_space(14.0);
-                    self.local_play_card(ui, s);
-                }
-                if s.cast_available {
-                    ui.add_space(14.0);
-                    self.cast_play_card(ui, s);
-                }
             }
             2 => self.services_tab(ui, s),
             3 => {
                 self.rooms_lists(ui, s);
                 self.connection_card(ui, s);
+                if s.cast_available && s.config.cast_play {
+                    ui.add_space(14.0);
+                    self.cast_play_card(ui, s);
+                }
                 ui.add_space(14.0);
                 self.updates_card(ui, s);
                 ui.add_space(14.0);
@@ -2815,7 +2805,8 @@ impl App {
                 ui.add_space(14.0);
                 self.language_card(ui, s);
             }
-            5 => self.assistant_card(ui, s),
+            5 => self.features_tab(ui, s),
+            6 => self.assistant_card(ui, s),
             _ => {
                 self.backup_card(ui, s);
                 if s.households.len() > 1 {
@@ -3163,25 +3154,8 @@ impl App {
             return;
         }
         experimental_title(ui, t!("Software updates"));
-        let mut install = s.config.allow_update_install;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 76.0).max(120.0));
-                    ui.label(RichText::new(t!("Allow installing updates")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!("Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes."))
-                            .size(12.0)
-                            .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut install, t!("Allow installing updates"));
-                });
-            });
-            ui.separator();
             for (i, h) in s.households.iter().enumerate() {
                 if i > 0 {
                     ui.separator();
@@ -3325,9 +3299,6 @@ impl App {
                     .color(TEXT_FAINT()),
             );
         });
-        if install != s.config.allow_update_install {
-            self.send(Cmd::SetFeature(crate::config::Feature::UpdateInstall, install));
-        }
     }
 
     /// Keep the systems' favorites, playlists and alarms in step: pick systems and lists, look at what
@@ -3723,13 +3694,128 @@ impl App {
     }
 
     /// Lyrics for the song that's playing: experimental, and off until switched on.
+    /// Settings › Features: the switch for every experimental feature in one place. Each feature's own
+    /// settings stay in the tab they belong to and appear only once its switch is on.
+    fn features_tab(&mut self, ui: &mut Ui, s: &AppState) {
+        use crate::config::Feature;
+        ui.label(
+            RichText::new(t!("These features are experimental and off until you switch them on. A feature's own settings appear in the tab it belongs to once it is on."))
+                .size(12.5)
+                .color(TEXT_DIM()),
+        );
+        ui.add_space(10.0);
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let mut first = true;
+        if true {
+            let mut on = s.config.alarms_shown();
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Show Alarms"), t!("Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms."), &mut on);
+            if on != s.config.alarms_shown() {
+                self.send(Cmd::SetFeature(Feature::Alarms, on));
+            }
+        }
+        if true {
+            let mut on = s.config.frame.enabled;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Show what's playing on a picture frame or tablet"), t!("Gives other screens on your home network a web address that shows the cover and song that's playing. It can only look: nothing can be played or changed through it. Anyone on your network who has the address can see what you're playing, so keep it to yourself. This is experimental and may change."), &mut on);
+            if on != s.config.frame.enabled {
+                let mut f = s.config.frame.clone();
+            f.enabled = on;
+            self.send(Cmd::SetFrame(f));
+            }
+        }
+        if true {
+            let mut on = s.config.show_lyrics;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Show lyrics for the song that's playing"), t!("While Now Playing is open, Roomtone sends the song's title, artist, album and length to lrclib.net, a free lyrics site run by volunteers. Nothing else is sent, and nothing is saved. Lyrics are shared by its community, so some songs have none and some are wrong. This is experimental and may change."), &mut on);
+            if on != s.config.show_lyrics {
+                self.send(Cmd::SetLyrics(on));
+            }
+        }
+        if true {
+            let mut on = s.config.look_up_years;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Look up missing years"), t!("Streaming services don't say when an album came out, so a year search hides them. With this on, Roomtone sends each album's artist and album name to Apple's iTunes Search (itunes.apple.com) to find the year, one at a time, and remembers the answer on this computer. Nothing else is sent. The match is by name, so a reissue can show a later year. This is experimental and may change."), &mut on);
+            if on != s.config.look_up_years {
+                self.send(Cmd::SetLookUpYears(on));
+            }
+        }
+        if true {
+            let mut on = s.config.probe_streams;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Show the bitrate of streams and podcasts in Technical details"), t!("Speakers often report only the format of an internet radio stream or a podcast episode. With this on, Roomtone opens the playing stream's or episode's own web address once, as the speaker does, and reads what its reply says: the bitrate and sample rate of a stream, or the size of an episode, from which it works out an average bitrate using the episode's length. It then closes the connection without playing anything. Only that address is contacted (a podcast host may pass it on to the host that serves the file), and nothing about you or your speakers is sent. Some streams say nothing. This is experimental and may change."), &mut on);
+            if on != s.config.probe_streams {
+                self.send(Cmd::SetProbeStreams(on));
+            }
+        }
+        if s.local_available && crate::local_play::pro_unlocked() {
+            let mut on = s.config.local_play;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Add This computer as a place to play"), t!("Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change."), &mut on);
+            if on != s.config.local_play {
+                self.send(Cmd::SetLocalPlay(on));
+            }
+        }
+        if s.cast_available {
+            let mut on = s.config.cast_play;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Add Cast devices as places to play"), t!("Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change."), &mut on);
+            if on != s.config.cast_play {
+                self.send(Cmd::SetCastPlay(on));
+            }
+        }
+        if !s.households.is_empty() {
+            let mut on = s.config.allow_update_install;
+            if !first {
+                ui.separator();
+            }
+            first = false;
+            feature_row(ui, t!("Allow installing updates"), t!("Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes."), &mut on);
+            if on != s.config.allow_update_install {
+                self.send(Cmd::SetFeature(Feature::UpdateInstall, on));
+            }
+        }
+        if s.household().is_some_and(|h| h.is_set_up()) {
+            let mut on = s.config.allow_layout;
+            if !first {
+                ui.separator();
+            }
+            feature_row(ui, t!("Allow changing speaker setup"), t!("Make or split stereo pairs, and add a sub or rear speakers to a soundbar. Not tried on real speakers yet: it can clear a room's Trueplay tuning, and music in the rooms stops."), &mut on);
+            if on != s.config.allow_layout {
+                self.send(Cmd::SetFeature(Feature::Layout, on));
+            }
+        }
+        });
+    }
+
     /// Which optional pages appear in the sidebar.
     fn pages_card(&mut self, ui: &mut Ui, s: &AppState) {
         use crate::config::Feature;
         section_title(ui, t!("Pages you use"));
-        let mut alarms = s.config.alarms_shown();
         let mut scenes = s.config.scenes_shown();
-        let (a0, s0) = (alarms, scenes);
+        let s0 = scenes;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             let row = |ui: &mut Ui, title: &str, sub: &str, on: &mut bool| {
@@ -3745,13 +3831,8 @@ impl App {
                     });
                 });
             };
-            row(ui, t!("Show Alarms"), t!("Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms."), &mut alarms);
-            ui.separator();
             row(ui, t!("Show Scenes"), t!("Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music."), &mut scenes);
         });
-        if alarms != a0 {
-            self.send(Cmd::SetFeature(Feature::Alarms, alarms));
-        }
         if scenes != s0 {
             self.send(Cmd::SetFeature(Feature::Scenes, scenes));
         }
@@ -3759,29 +3840,15 @@ impl App {
 
     /// The now-playing display: a read-only address a picture frame, tablet or script can open.
     fn frame_card(&mut self, ui: &mut Ui, s: &AppState) {
+        if !s.config.frame.enabled {
+            return;
+        }
         experimental_title(ui, t!("Now-playing display"));
         let mut f = s.config.frame.clone();
         let before = f.clone();
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Show what's playing on a picture frame or tablet")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "Gives other screens on your home network a web address that shows the cover and song that's playing. It can only look: nothing can be played or changed through it. Anyone on your network who has the address can see what you're playing, so keep it to yourself. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut f.enabled, t!("Show what's playing on a picture frame or tablet"));
-                });
-            });
-            if f.enabled {
+            {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let (color, text) = match s.frame_status.split_once(':') {
@@ -3977,34 +4044,6 @@ impl App {
         }
     }
 
-    fn lyrics_card(&mut self, ui: &mut Ui, s: &AppState) {
-        experimental_title(ui, t!("Lyrics"));
-        let mut on = s.config.show_lyrics;
-        card_frame().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Show lyrics for the song that's playing")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "While Now Playing is open, Roomtone sends the song's title, artist, album and length to lrclib.net, a free lyrics site run by volunteers. Nothing else is sent, and nothing is saved. Lyrics are shared by its community, so some songs have none and some are wrong. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut on, t!("Show lyrics for the song that's playing"));
-                });
-            });
-        });
-        if on != s.config.show_lyrics {
-            self.send(Cmd::SetLyrics(on));
-        }
-    }
-
     /// What shuffle does when an album or playlist is started.
     fn start_modes_card(&mut self, ui: &mut Ui, s: &AppState) {
         section_title(ui, t!("When I start an album or playlist"));
@@ -4024,134 +4063,22 @@ impl App {
         });
     }
 
-    /// The switch for looking up the years of albums that have none.
-    fn look_up_years_card(&mut self, ui: &mut Ui, s: &AppState) {
-        experimental_title(ui, t!("Album years"));
-        let mut on = s.config.look_up_years;
-        card_frame().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Look up missing years")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "Streaming services don't say when an album came out, so a year search hides them. With this on, Roomtone sends each album's artist and album name to Apple's iTunes Search (itunes.apple.com) to find the year, one at a time, and remembers the answer on this computer. Nothing else is sent. The match is by name, so a reissue can show a later year. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut on, t!("Look up missing years"));
-                });
-            });
-        });
-        if on != s.config.look_up_years {
-            self.send(Cmd::SetLookUpYears(on));
-        }
-    }
-
-    /// The switch for asking a playing internet stream about its bitrate.
-    fn probe_streams_card(&mut self, ui: &mut Ui, s: &AppState) {
-        experimental_title(ui, t!("Stream details"));
-        let mut on = s.config.probe_streams;
-        card_frame().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Show the bitrate of streams and podcasts in Technical details")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "Speakers often report only the format of an internet radio stream or a podcast episode. With this on, Roomtone opens the playing stream's or episode's own web address once, as the speaker does, and reads what its reply says: the bitrate and sample rate of a stream, or the size of an episode, from which it works out an average bitrate using the episode's length. It then closes the connection without playing anything. Only that address is contacted (a podcast host may pass it on to the host that serves the file), and nothing about you or your speakers is sent. Some streams say nothing. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut on, t!("Show the bitrate of streams and podcasts in Technical details"));
-                });
-            });
-        });
-        if on != s.config.probe_streams {
-            self.send(Cmd::SetProbeStreams(on));
-        }
-    }
-
-    /// The switch for playing on this computer's own speakers or headphones.
-    fn local_play_card(&mut self, ui: &mut Ui, s: &AppState) {
-        experimental_title(ui, t!("Play on this computer"));
-        // Picture checks (ROOMTONE_TEST_LOCAL): bring this card into view.
-        if std::env::var_os("ROOMTONE_TEST_LOCAL").is_some() {
-            ui.scroll_to_rect(Rect::from_min_size(ui.cursor().min, vec2(1.0, 190.0)), Some(Align::BOTTOM));
-        }
-        let mut on = s.config.local_play;
-        card_frame().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Add This computer as a place to play")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "Plays radio, podcasts, the Internet Archive and your computer's songs. Music services such as Spotify only play on your Sonos speakers. It uses this computer's own volume, and radio addresses are tried over a secure connection first. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut on, t!("Add This computer as a place to play"));
-                });
-            });
-        });
-        if on != s.config.local_play {
-            self.send(Cmd::SetLocalPlay(on));
-        }
-    }
-
-    /// The switch for playing on Google Cast devices (Chromecast, Google Home and Nest speakers).
+    /// What Cast devices were found; the card appears only while the feature is on (Settings › Features).
     fn cast_play_card(&mut self, ui: &mut Ui, s: &AppState) {
+        if !s.config.cast_play {
+            return;
+        }
         experimental_title(ui, t!("Play on Cast devices"));
         // Picture checks (ROOMTONE_TEST_CAST): bring this card into view.
         if std::env::var_os("ROOMTONE_TEST_CAST").is_some() {
             ui.scroll_to_rect_animation(Rect::from_min_size(ui.cursor().min, vec2(1.0, 230.0)), Some(Align::BOTTOM), egui::style::ScrollAnimation::none());
         }
-        let mut on = s.config.cast_play;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.set_min_height(40.0);
-                ui.vertical(|ui| {
-                    ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Add Cast devices as places to play")).color(TEXT()));
-                    ui.label(
-                        RichText::new(t!(
-                            "Finds Chromecasts and Google Home and Nest speakers on your home network and plays radio, podcasts, the Internet Archive and your computer's songs on them. Music services such as Spotify only play on your Sonos speakers. Roomtone only contacts a device when you pick it and press play, and never changes its volume by itself. This is experimental and may change."
-                        ))
-                        .size(12.0)
-                        .color(TEXT_DIM()),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut on, t!("Add Cast devices as places to play"));
-                });
-            });
-            if s.config.cast_play {
-                ui.add_space(6.0);
-                let found: Vec<&str> = s.cast_devices.iter().map(|d| d.name.as_str()).collect();
-                let line = if found.is_empty() { t!("Looking for Cast devices on your network…").to_string() } else { t!("Found: {names}", names = found.join(", ")).to_string() };
-                ui.label(RichText::new(line).size(12.5).color(TEXT_DIM()));
-            }
+            let found: Vec<&str> = s.cast_devices.iter().map(|d| d.name.as_str()).collect();
+            let line = if found.is_empty() { t!("Looking for Cast devices on your network…").to_string() } else { t!("Found: {names}", names = found.join(", ")).to_string() };
+            ui.label(RichText::new(line).size(12.5).color(TEXT_DIM()));
         });
-        if on != s.config.cast_play {
-            self.send(Cmd::SetCastPlay(on));
-        }
     }
 
     /// Switch listening history on or off, see it, or clear it.
@@ -4809,6 +4736,24 @@ fn show_folder(path: &str) {
         "xdg-open"
     };
     let _ = std::process::Command::new(program).arg(path).spawn();
+}
+
+/// One switch on the Features tab: the feature's name with an *Experimental* tag, what it does, and the switch.
+fn feature_row(ui: &mut Ui, title: &str, sub: &str, on: &mut bool) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(40.0);
+        ui.vertical(|ui| {
+            ui.set_max_width((ui.available_width() - 76.0).max(120.0));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(title).color(TEXT()));
+                chip(ui, t!("Experimental"), TEXT_DIM());
+            });
+            ui.label(RichText::new(sub).size(12.0).color(TEXT_DIM()));
+        });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            toggle(ui, on, title);
+        });
+    });
 }
 
 /// A section title with an *Experimental* tag beside it.
