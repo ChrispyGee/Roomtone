@@ -5273,6 +5273,36 @@ mod unit {
         assert!(split_rooms.len() > back.len(), "the right speaker is hidden again");
     }
 
+    /// **Changes real speakers** (and puts them back): takes the rear speakers (and sub) off a real soundbar and
+    /// adds them straight back, which a Beam refused for about 20 s (HTTP 500, code 800) before Roomtone asked again.
+    /// No audio. Needs a soundbar with satellites bonded and `ROOMTONE_BAR_TEST=1` (plus `HOME` set to a scratch folder):
+    /// `ROOMTONE_BAR_TEST=1 cargo test real_soundbar_remove_and_add_straight_away -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_soundbar_remove_and_add_straight_away() {
+        if std::env::var_os("ROOMTONE_BAR_TEST").is_none() {
+            eprintln!("Set ROOMTONE_BAR_TEST=1 to run this (it changes real speakers).");
+            return;
+        }
+        let t0 = Instant::now();
+        let step = |what: &str| eprintln!("[{:>5.1}s] {what}", t0.elapsed().as_secs_f32());
+        let b = Backend::start_with(Waker::none(), false, Options { serve_local_music: false, search_network: true });
+        let wait = Duration::from_secs(120);
+        assert!(wait_for(40, || b.lock().phase == Phase::Live && b.lock().households.iter().any(|h| h.system == System::S2)), "found the speakers");
+        b.send_and_wait(Cmd::LoadLayout, wait).unwrap();
+        let set = b.lock().layout.as_ref().expect("layout read").sets.first().cloned().expect("a soundbar with satellites to start from");
+        eprintln!("start: {} with {:?}", set.name, set.satellites.iter().map(|x| (&x.name, x.role)).collect::<Vec<_>>());
+        step("removing every satellite");
+        b.send_and_wait(Cmd::RemoveSatellites(set.bar.clone(), set.satellites.iter().map(|x| x.uuid.clone()).collect()), wait).unwrap();
+        step("adding them straight back");
+        let add: Vec<_> = set.satellites.iter().map(|x| (x.uuid.clone(), x.role)).collect();
+        b.send_and_wait(Cmd::AddSatellites(set.bar.clone(), add), wait).unwrap();
+        step("done");
+        b.send_and_wait(Cmd::LoadLayout, wait).unwrap();
+        let back = b.lock().layout.as_ref().unwrap().set_for(&set.bar).cloned().expect("the set is back");
+        assert_eq!(back.satellites.len(), set.satellites.len(), "every satellite is bonded again");
+    }
+
     /// Plays a station from a service with no sign-in (TuneIn) on a real S2 room for a few seconds, quietly,
     /// then pauses it and puts the volume back: `ROOMTONE_PLAY_TEST=Den cargo test real_tunein_plays -- --ignored --nocapture`.
     /// It makes sound. The settings are the test home's, so nothing is saved to the real app.
