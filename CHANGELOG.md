@@ -4,6 +4,10 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- **Changing a speaker's set-up twice in a row no longer fails.** A Beam refused to add a rear speaker 8 seconds after one was removed (HTTP 500, code 800) and accepted the same request 20 seconds later. Making or splitting a stereo pair and adding or removing a sub or rear speaker are now asked again every 4 seconds, up to 8 times, while the speaker answers HTTP 500; any other refusal comes straight back. Found on a real Beam bonded with two Play:3 speakers; the retry itself is checked by a unit test and **not yet tried on real speakers**.
+
 ## [0.9.9] — 2026-12-22
 
 Playing on this computer and on Cast devices, a Features tab for every experimental switch, steadier connections, and sharing your music with the phone apps.
