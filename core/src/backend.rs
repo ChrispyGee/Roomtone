@@ -3688,10 +3688,10 @@ fn load_queue(b: &Backend, gid: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn poll_one(b: &Backend, gid: &str, full: bool) {
+fn poll_one(b: &Backend, gid: &str, full: bool) -> bool {
     let (ip, members) = {
         let s = b.lock();
-        let Some(ip) = s.coordinator_ip(gid) else { return };
+        let Some(ip) = s.coordinator_ip(gid) else { return true };
         let members: Vec<(String, String)> =
             s.find_group(gid).map(|(h, g)| g.members.iter().filter_map(|m| h.room(m).map(|r| (m.clone(), r.ip.clone()))).collect()).unwrap_or_default();
         (ip, members)
@@ -3731,7 +3731,7 @@ fn poll_one(b: &Backend, gid: &str, full: bool) {
             if s.selected_group.as_deref() == Some(gid) {
                 s.failures += 1;
             }
-            return;
+            return false;
         }
     };
     mark(b, &ip, Ok(()));
@@ -3783,6 +3783,67 @@ fn poll_one(b: &Backend, gid: &str, full: bool) {
             r.muted = m;
         }
     }
+    true
+}
+
+/// How long to leave a speaker alone after it has failed to answer `fails` times in a row: 5 s, then
+/// doubling up to 2 minutes; the room being used is asked again within 10 s.
+fn ask_again_after(fails: u32, selected: bool) -> Duration {
+    let secs = 5u64.saturating_mul(1u64 << fails.saturating_sub(1).min(5));
+    Duration::from_secs(secs.min(if selected { 10 } else { 120 }))
+}
+
+/// What the poller remembers about each speaker it asks: how often it failed in a row, when to ask next,
+/// and whether an ask is still waiting. A speaker on a network this computer can't reach (the office
+/// speakers, at home) would otherwise cost a connection timeout on every pass and hold up all the rest.
+struct Ask {
+    fails: u32,
+    next: Instant,
+    busy: bool,
+}
+
+fn asks() -> &'static Mutex<HashMap<String, Ask>> {
+    static ASKS: std::sync::OnceLock<Mutex<HashMap<String, Ask>>> = std::sync::OnceLock::new();
+    ASKS.get_or_init(Default::default)
+}
+
+/// May the speaker at `ip` be asked now? If so it is marked as being asked.
+fn ask_begin(ip: &str) -> bool {
+    let Ok(mut m) = asks().lock() else { return true };
+    let a = m.entry(ip.to_string()).or_insert(Ask { fails: 0, next: Instant::now(), busy: false });
+    if a.busy || Instant::now() < a.next {
+        return false;
+    }
+    a.busy = true;
+    true
+}
+
+fn ask_end(ip: &str, answered: bool, selected: bool) {
+    let Ok(mut m) = asks().lock() else { return };
+    if let Some(a) = m.get_mut(ip) {
+        a.busy = false;
+        if answered {
+            a.fails = 0;
+            a.next = Instant::now();
+        } else {
+            a.fails = a.fails.saturating_add(1);
+            a.next = Instant::now() + ask_again_after(a.fails, selected);
+        }
+    }
+}
+
+/// The poller's way to ask a group how it is: in its own thread, so a speaker that is slow or can't be
+/// reached doesn't hold up the others, and not at all while it is being left alone after failing.
+fn poll_in_background(b: &Backend, gid: &str, full: bool, selected: bool) {
+    let Some(ip) = b.lock().coordinator_ip(gid) else { return };
+    if !ask_begin(&ip) {
+        return;
+    }
+    let (b2, gid) = (b.clone(), gid.to_string());
+    thread::spawn(move || {
+        let answered = poll_one(&b2, &gid, full);
+        ask_end(&ip, answered, selected);
+    });
 }
 
 /// Record whether the speaker at `ip` answered.
@@ -3867,10 +3928,20 @@ fn try_reconnect(b: &Backend) -> bool {
         let s = b.lock();
         s.households.iter().enumerate().map(|(i, h)| (i, h.id.clone(), h.rooms.iter().map(|r| r.ip.clone()).collect())).collect()
     };
-    let mut all_ok = true;
+    // Each system is asked on its own thread: one on a network this computer can't reach takes a
+    // connection timeout per address, and must not hold up the ones that are here.
+    let mut firsts: Vec<_> = thread::scope(|scope| {
+        let asked: Vec<_> = targets.iter().map(|(_, id, ips)| scope.spawn(move || ips.iter().find_map(|ip| discovery::household_again(ip, id).ok()))).collect();
+        asked.into_iter().map(|h| h.join().ok().flatten()).collect()
+    });
+    if targets.is_empty() {
+        return true;
+    }
+    let mut found_any = false;
+    let mut missing: Vec<String> = vec![];
     let mut searched: Option<Vec<discovery::Found>> = None;
-    for (i, id, ips) in targets {
-        let mut fresh = ips.iter().find_map(|ip| discovery::household_again(ip, &id).ok());
+    for (n, (i, id, _)) in targets.into_iter().enumerate() {
+        let mut fresh = firsts[n].take();
         if fresh.is_none() {
             let found = searched.get_or_insert_with(|| discovery::search(Duration::from_millis(2500)));
             for f in found.iter() {
@@ -3887,6 +3958,7 @@ fn try_reconnect(b: &Backend) -> bool {
         }
         match fresh {
             Some(new) => {
+                found_any = true;
                 let mut s = b.lock();
                 if let Some(old) = s.households.get(i) {
                     let merged = merge_household(old, new);
@@ -3894,11 +3966,21 @@ fn try_reconnect(b: &Backend) -> bool {
                 }
                 s.ensure_selection();
             }
-            None => all_ok = false,
+            None => missing.push(id),
         }
     }
-    drop_repeated_systems(&mut b.lock());
-    all_ok
+    let mut s = b.lock();
+    drop_repeated_systems(&mut s);
+    // A system that wasn't found is marked on its own: finding the others is a reconnection.
+    if found_any {
+        for h in s.households.iter_mut().filter(|h| missing.contains(&h.id)) {
+            for r in h.rooms.iter_mut() {
+                r.online = Some(false);
+                r.problem = crate::t!("Not answering at its last known address").into();
+            }
+        }
+    }
+    found_any
 }
 
 /// A speaker that was reset and then set up in a system already listed shows up twice once it
@@ -3966,16 +4048,16 @@ fn poller(b: Backend, ctx: Waker) {
                 if let Some(g) = &selected {
                     if quiet(g) {
                         if tick.is_multiple_of(SAFETY_NET_SELECTED) {
-                            poll_one(&b, g, true);
+                            poll_in_background(&b, g, true, true);
                         }
                     } else {
-                        poll_one(&b, g, tick.is_multiple_of(2));
+                        poll_in_background(&b, g, tick.is_multiple_of(2), true);
                     }
                 }
                 for g in &others {
                     let every = if quiet(g) { SAFETY_NET_OTHERS } else { 4 };
                     if tick.is_multiple_of(every) {
-                        poll_one(&b, g, false);
+                        poll_in_background(&b, g, false, false);
                     }
                 }
                 let every = if events_topology_reliable(&b) { SAFETY_NET_TOPOLOGY } else { 20 };
@@ -4738,6 +4820,25 @@ fn events_manager(b: Backend, ctx: Waker) {
 mod unit {
     use super::*;
     use crate::test_support::{demo_backend, isolate, wait_for};
+
+    #[test]
+    fn a_speaker_that_does_not_answer_is_asked_less_and_less_often() {
+        let secs = |fails, selected| ask_again_after(fails, selected).as_secs();
+        assert_eq!([1, 2, 3, 4, 5, 6, 9].map(|n| secs(n, false)), [5, 10, 20, 40, 80, 120, 120]);
+        assert_eq!([1, 2, 3, 9].map(|n| secs(n, true)), [5, 10, 10, 10], "the room in use is asked again within 10 s");
+    }
+
+    #[test]
+    fn a_failed_speaker_is_left_alone_until_its_time_and_never_asked_twice_at_once() {
+        let ip = "test-ask-gate.invalid";
+        assert!(ask_begin(ip), "a new speaker is asked");
+        assert!(!ask_begin(ip), "not while an ask is still waiting");
+        ask_end(ip, false, false);
+        assert!(!ask_begin(ip), "after a failure it is left alone for a while");
+        ask_end(ip, true, false);
+        assert!(ask_begin(ip), "an answer clears the wait at once");
+        ask_end(ip, true, false);
+    }
 
     #[test]
     fn podcast_episodes_resume_track_and_can_be_marked_played() {
