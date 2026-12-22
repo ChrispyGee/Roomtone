@@ -63,6 +63,9 @@ impl ServerCertVerifier for HomeNetOnly {
 }
 
 fn tls_config() -> Result<Arc<ClientConfig>, String> {
+    // rustls 0.23.49 marks this provider deprecated only for lacking post-quantum key exchange, which
+    // a Cast device (an old TLS server on the home network) can't use; the behaviour is unchanged.
+    #[allow(deprecated)]
     let provider = Arc::new(ring::default_provider());
     let cfg = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
@@ -632,14 +635,10 @@ mod tests {
         let made = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
         let certs = vec![CertificateDer::from_pem_slice(made.cert.pem().as_bytes()).unwrap()];
         let key = PrivateKeyDer::from_pem_slice(made.signing_key.serialize_pem().as_bytes()).unwrap();
-        let cfg = Arc::new(
-            ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(certs, key)
-                .unwrap(),
-        );
+        #[allow(deprecated)]
+        let provider = Arc::new(ring::default_provider());
+        let cfg =
+            Arc::new(ServerConfig::builder_with_provider(provider).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(certs, key).unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let f = Fake { port, log: Default::default(), outbox: Default::default(), loads: Default::default() };
