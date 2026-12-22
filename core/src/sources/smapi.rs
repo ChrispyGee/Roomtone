@@ -772,7 +772,10 @@ mod unit {
     #[test]
     fn an_item_two_search_categories_both_return_shows_once() {
         let reply = |ids: &[(&str, &str)]| -> String {
-            format!("<r>{}</r>", ids.iter().map(|(id, t)| format!("<mediaCollection><id>{id}</id><itemType>artist</itemType><title>{t}</title></mediaCollection>")).collect::<String>())
+            format!(
+                "<r>{}</r>",
+                ids.iter().map(|(id, t)| format!("<mediaCollection><id>{id}</id><itemType>artist</itemType><title>{t}</title></mediaCollection>")).collect::<String>()
+            )
         };
         let mut all = items_from(&spotify(), &reply(&[("artist:1", "Beth Orton"), ("artist:2", "PJ Harvey"), ("artist:3", "Beth Gibbons")]));
         all.extend(items_from(&spotify(), &reply(&[("artist:1", "Beth Orton"), ("artist:3", "Beth Gibbons"), ("artist:4", "Beth Hart")])));
