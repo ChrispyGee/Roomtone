@@ -3698,7 +3698,11 @@ impl App {
     /// settings stay in the tab they belong to and appear only once its switch is on.
     fn features_tab(&mut self, ui: &mut Ui, s: &AppState) {
         use crate::config::Feature;
-        ui.label(RichText::new(t!("These features are experimental and off until you switch them on. A feature's own settings appear in the tab it belongs to once it is on.")).size(12.5).color(TEXT_DIM()));
+        ui.label(
+            RichText::new(t!("These features are experimental and off until you switch them on. A feature's own settings appear in the tab it belongs to once it is on."))
+                .size(12.5)
+                .color(TEXT_DIM()),
+        );
         ui.add_space(10.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -4040,7 +4044,6 @@ impl App {
         }
     }
 
-
     /// What shuffle does when an album or playlist is started.
     fn start_modes_card(&mut self, ui: &mut Ui, s: &AppState) {
         section_title(ui, t!("When I start an album or playlist"));
@@ -4059,9 +4062,6 @@ impl App {
             }
         });
     }
-
-
-
 
     /// What Cast devices were found; the card appears only while the feature is on (Settings › Features).
     fn cast_play_card(&mut self, ui: &mut Ui, s: &AppState) {
