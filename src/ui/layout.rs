@@ -44,6 +44,15 @@ pub(super) fn sat_label(sat: &crate::layout::Satellite) -> String {
     }
 }
 
+/// How the speakers of system `i` are bonded, if it has been read.
+pub(super) fn layout_of<'a>(s: &'a AppState, h: &Household, i: usize) -> Option<&'a crate::layout::Layout> {
+    if i == s.active {
+        s.layout.as_ref()
+    } else {
+        s.other_layouts.get(&h.id)
+    }
+}
+
 pub(super) fn role_text(r: Role) -> String {
     role_label(r)
 }
@@ -154,6 +163,19 @@ impl App {
         // ---- soundbar speakers ----
         ui.add_space(10.0);
         ui.label(RichText::new(t!("Home theatre")).strong().color(TEXT()));
+        // Other systems' set-ups are shown but changed only while that system is the active one.
+        for (i, other) in s.households.iter().enumerate().filter(|(i, _)| *i != s.active) {
+            for set in layout_of(s, other, i).into_iter().flat_map(|l| l.sets.iter()) {
+                ui.label(RichText::new(format!("{} · {}", set.name, s.system_title(&other.id))).color(TEXT()));
+                for sat in &set.satellites {
+                    ui.horizontal(|ui| {
+                        ui.add_space(12.0);
+                        ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat_label(sat))).color(TEXT_DIM()));
+                    });
+                }
+                ui.label(RichText::new(t!("Switch to that system to change it.")).size(12.5).color(TEXT_FAINT()));
+            }
+        }
         for set in &bonds.sets {
             ui.label(RichText::new(set.name.clone()).color(TEXT()));
             for sat in &set.satellites {

@@ -1732,6 +1732,16 @@ fn run_live(b: &Backend, ctx: &Waker, cmd: Cmd) -> Result<(), String> {
             let ip = need(b.lock().household().and_then(|h| h.rooms.first().map(|r| r.ip.clone())), n_!("Speaker setup"))?;
             let layout = speaker::read_layout(&ip)?;
             b.lock().layout = Some(layout);
+            // The other systems too, so Settings can show how each is set up. A system that doesn't answer is skipped.
+            let others: Vec<(String, String)> = {
+                let s = b.lock();
+                s.households.iter().enumerate().filter(|(i, _)| *i != s.active).filter_map(|(_, h)| h.rooms.first().map(|r| (h.id.clone(), r.ip.clone()))).collect()
+            };
+            for (id, ip) in others {
+                if let Ok(l) = speaker::read_layout(&ip) {
+                    b.lock().other_layouts.insert(id, l);
+                }
+            }
             Ok(())
         }
         Cmd::CreatePair(left, right) => {

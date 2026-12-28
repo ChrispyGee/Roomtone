@@ -2868,8 +2868,8 @@ impl App {
                         self.view = View::Room(r.uuid.clone());
                     }
                     // What is bonded to a soundbar (an amp as the rears, a sub) is part of its room.
-                    if i == s.active {
-                        if let Some(set) = s.layout.as_ref().and_then(|l| l.set_for(&r.uuid)) {
+                    {
+                        if let Some(set) = crate::ui::layout::layout_of(s, h, i).and_then(|l| l.set_for(&r.uuid)) {
                             for sat in &set.satellites {
                                 let line = format!("{} · {}", crate::ui::layout::role_text(sat.role), crate::ui::layout::sat_label(sat));
                                 ui.horizontal(|ui| {
