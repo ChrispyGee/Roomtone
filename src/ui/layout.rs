@@ -34,6 +34,20 @@ fn name_of(h: &Household, uuid: &str) -> String {
     h.rooms.iter().find(|r| r.uuid == uuid).map(|r| r.name.clone()).unwrap_or_else(|| t!("Unknown room").into())
 }
 
+/// How a satellite is named: by room, unless that is the soundbar's own room name (an amp or
+/// speaker bonded to it takes the name), when its address tells them apart.
+pub(super) fn sat_label(sat: &crate::layout::Satellite) -> String {
+    if sat.ip.is_empty() {
+        sat.name.clone()
+    } else {
+        t!("{room} ({ip})", room = sat.name, ip = sat.ip).to_string()
+    }
+}
+
+pub(super) fn role_text(r: Role) -> String {
+    role_label(r)
+}
+
 fn role_label(r: Role) -> String {
     match r {
         Role::Sub => t!("Sub").into(),
@@ -139,13 +153,13 @@ impl App {
 
         // ---- soundbar speakers ----
         ui.add_space(10.0);
-        ui.label(RichText::new(t!("Soundbar speakers")).strong().color(TEXT()));
+        ui.label(RichText::new(t!("Home theatre")).strong().color(TEXT()));
         for set in &bonds.sets {
             ui.label(RichText::new(set.name.clone()).color(TEXT()));
             for sat in &set.satellites {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
-                    ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat.name)).color(TEXT_DIM()));
+                    ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat_label(sat))).color(TEXT_DIM()));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if pill(ui, None, t!("Remove"), false).clicked() {
                             self.layout_confirm = Some((

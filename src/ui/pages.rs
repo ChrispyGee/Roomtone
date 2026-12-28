@@ -2820,6 +2820,7 @@ impl App {
 
     /// The rooms of each system, one row per room (tap to open it).
     fn rooms_lists(&mut self, ui: &mut Ui, s: &AppState) {
+        self.ask_once("layout", std::time::Duration::from_secs(15), Cmd::LoadLayout);
         for (i, h) in s.households.iter().enumerate() {
             ui.horizontal(|ui| {
                 let label = &s.system_labels()[i];
@@ -2865,6 +2866,19 @@ impl App {
                     }
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         self.view = View::Room(r.uuid.clone());
+                    }
+                    // What is bonded to a soundbar (an amp as the rears, a sub) is part of its room.
+                    if i == s.active {
+                        if let Some(set) = s.layout.as_ref().and_then(|l| l.set_for(&r.uuid)) {
+                            for sat in &set.satellites {
+                                let line = format!("{} · {}", crate::ui::layout::role_text(sat.role), crate::ui::layout::sat_label(sat));
+                                ui.horizontal(|ui| {
+                                    ui.add_space(44.0);
+                                    ui.label(RichText::new(line).size(12.5).color(TEXT_DIM()));
+                                });
+                            }
+                            ui.add_space(6.0);
+                        }
                     }
                 }
             });
@@ -4158,7 +4172,7 @@ impl App {
 
     /// Instant updates from the speakers (UPnP events) instead of asking again and again.
     fn events_card(&mut self, ui: &mut Ui, s: &AppState) {
-        section_title(ui, t!("Speaker updates"));
+        section_title(ui, t!("Live changes"));
         let mut on = s.config.speaker_events;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());

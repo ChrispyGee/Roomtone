@@ -83,7 +83,7 @@ File: `menu_bar` (`true` / `false`), default `false`; `menu_bar_keep` (`true` / 
 *App language*: **Automatic** (follows your computer's language), or English, German, French, Spanish, Italian or Dutch. Changes at once; anything not yet translated shows in English.
 File: `language` (`"auto"` or `"en"`, `"de"`, `"fr"`, `"es"`, `"it"`, `"nl"`). Default `auto`. For one run only: `--lang`, or the `ROOMTONE_LANG` environment variable.
 
-### Speaker updates (instant updates)
+### Live changes (instant updates)
 *Instant updates from the speakers*: when on, the speakers tell Roomtone when something changes (playing, volume, grouping), so changes made in other apps or on the speakers show up at once, and Roomtone asks them far less often. The status line says how many speakers are sending updates, or that some can't reach this computer.
 
 - Needs your computer to accept connections from the speakers on your home network. If a firewall asks, allow Roomtone. If it can't get through, Roomtone quietly keeps asking the usual way, so nothing breaks.

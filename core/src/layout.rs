@@ -58,6 +58,8 @@ pub struct Satellite {
     pub uuid: String,
     pub name: String,
     pub role: Role,
+    /// Its address, for telling it from the soundbar when it carries the same room name.
+    pub ip: String,
 }
 
 /// A soundbar (or amp) with satellites bonded to it.
@@ -106,6 +108,12 @@ pub fn parse(state: &str) -> Layout {
         }
     }
     let name_of = |u: &str| names.get(u).cloned().unwrap_or_default();
+    // Where each speaker lives, from its `Location` (http://10.0.0.5:1400/…).
+    let mut ips: HashMap<String, String> = HashMap::new();
+    for n in doc.descendants().filter(|n| n.attribute("UUID").is_some()) {
+        let host = n.attribute("Location").and_then(|l| l.split("//").nth(1)).and_then(|l| l.split([':', '/']).next()).unwrap_or_default();
+        ips.insert(n.attribute("UUID").unwrap_or_default().to_string(), host.to_string());
+    }
     let mut out = Layout::default();
     for m in doc.descendants().filter(|n| n.tag_name().name() == "ZoneGroupMember") {
         let uuid = m.attribute("UUID").unwrap_or_default().to_string();
@@ -124,7 +132,7 @@ pub fn parse(state: &str) -> Layout {
             let satellites: Vec<Satellite> = parse_map(map)
                 .into_iter()
                 .filter(|(u, _)| *u != uuid)
-                .filter_map(|(u, ch)| Role::from_channels(&ch).map(|role| Satellite { name: name_of(&u), uuid: u, role }))
+                .filter_map(|(u, ch)| Role::from_channels(&ch).map(|role| Satellite { name: name_of(&u), ip: ips.get(&u).cloned().unwrap_or_default(), uuid: u, role }))
                 .collect();
             if !satellites.is_empty() && !out.sets.iter().any(|h| h.bar == uuid) {
                 out.sets.push(HomeTheatre { name: name_of(&uuid), bar: uuid, satellites, map: map.to_string() });
@@ -297,11 +305,12 @@ mod tests {
     fn one_speaker_playing_both_rears_is_read_as_both_rears() {
         let state = r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_BAR" ID="RINCON_BAR:2">
             <ZoneGroupMember UUID="RINCON_BAR" ZoneName="Cinema Room" HTSatChanMapSet="RINCON_BAR:LF,RF;RINCON_AMP:LR,RR">
-              <Satellite UUID="RINCON_AMP" ZoneName="Cinema Room" Invisible="1"/>
+              <Satellite UUID="RINCON_AMP" Location="http://10.0.0.9:1400/xml/device_description.xml" ZoneName="Cinema Room" Invisible="1"/>
             </ZoneGroupMember></ZoneGroup></ZoneGroups></ZoneGroupState>"#;
         let l = parse(state);
         assert_eq!(l.sets[0].satellites.len(), 1);
         assert_eq!(l.sets[0].satellites[0].role, Role::RearBoth);
+        assert_eq!(l.sets[0].satellites[0].ip, "10.0.0.9");
         assert_eq!(set_map("RINCON_BAR", "", &[("RINCON_AMP".into(), Role::RearBoth)]), "RINCON_BAR:LF,RF;RINCON_AMP:LR,RR");
         // A scene remembers it as the same speaker left and right, and asks for it back the same way.
         let saved = capture(&l);

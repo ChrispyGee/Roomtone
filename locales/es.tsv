@@ -430,6 +430,7 @@ Rear left	Trasero izquierdo
 Both rear speakers	Ambos traseros
 Rear right	Trasero derecho
 {role}: {room}	{role}: {room}
+{room} ({ip})	{room} ({ip})
 Remove	Quitar
 Take the {role} off {bar}?	¿Quitar {role} de {bar}?
 It becomes a room of its own again.	Vuelve a ser una habitación propia.
@@ -690,6 +691,7 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	Los instaladores aún no están firmados, así que tu sistema puede pedirte confirmar el primer inicio
 Light, dark or automatic appearance	Apariencia clara, oscura o automática
 More tools, resources and prompts for AI assistants	Más herramientas, recursos e indicaciones para asistentes de IA
+Live changes	Cambios en directo
 Speaker updates	Actualizaciones de los altavoces
 Instant updates from the speakers	Actualizaciones instantáneas de los altavoces
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	Los altavoces avisan a Roomtone cuando algo cambia, así que los cambios hechos en otro sitio aparecen al instante y hace falta mucho menos tráfico de red. Este equipo debe aceptar conexiones de los altavoces.

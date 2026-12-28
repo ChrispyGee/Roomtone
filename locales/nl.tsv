@@ -430,6 +430,7 @@ Rear left	Achter links
 Both rear speakers	Beide achterspeakers
 Rear right	Achter rechts
 {role}: {room}	{role}: {room}
+{room} ({ip})	{room} ({ip})
 Remove	Verwijderen
 Take the {role} off {bar}?	{role} van {bar} halen?
 It becomes a room of its own again.	Het wordt weer een eigen kamer.
@@ -690,6 +691,7 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	De installatieprogramma’s zijn nog niet ondertekend, dus je systeem vraagt mogelijk om bevestiging bij de eerste start
 Light, dark or automatic appearance	Lichte, donkere of automatische weergave
 More tools, resources and prompts for AI assistants	Meer tools, bronnen en prompts voor AI-assistenten
+Live changes	Live wijzigingen
 Speaker updates	Updates van de speakers
 Instant updates from the speakers	Directe updates van de speakers
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	De speakers melden aan Roomtone wanneer er iets verandert, zodat wijzigingen van elders meteen verschijnen en er veel minder netwerkverkeer nodig is. Deze computer moet verbindingen van de speakers accepteren.

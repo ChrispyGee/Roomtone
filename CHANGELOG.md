@@ -4,6 +4,11 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+
+- **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. Software updates keep their own card.
+- **A soundbar's bonded speakers show under it in Settings › Speakers**, and the soundbar section of Speaker setup is called Home theatre. A bonded speaker that has the same room name as the soundbar (an amp, say) is shown with its address so you can tell them apart.
+
 ### Fixed
 
 - **A soundbar with one speaker playing both rears shows correctly.** An amp bonded to a Beam as both surround speakers (channels `LR,RR`) was read as the left rear only. It now shows as "Both rear speakers", is remembered in scenes as the same speaker left and right, and is put back that way. Found on a real Beam on S1 software bonded with a Connect:Amp; read from that system, not changed on it.
