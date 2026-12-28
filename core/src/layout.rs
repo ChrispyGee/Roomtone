@@ -60,6 +60,8 @@ pub struct Satellite {
     pub role: Role,
     /// Its address, for telling it from the soundbar when it carries the same room name.
     pub ip: String,
+    /// Its model ("Connect:Amp"), read from the speaker itself; empty if it didn't say.
+    pub model: String,
 }
 
 /// A soundbar (or amp) with satellites bonded to it.
@@ -132,7 +134,9 @@ pub fn parse(state: &str) -> Layout {
             let satellites: Vec<Satellite> = parse_map(map)
                 .into_iter()
                 .filter(|(u, _)| *u != uuid)
-                .filter_map(|(u, ch)| Role::from_channels(&ch).map(|role| Satellite { name: name_of(&u), ip: ips.get(&u).cloned().unwrap_or_default(), uuid: u, role }))
+                .filter_map(|(u, ch)| {
+                    Role::from_channels(&ch).map(|role| Satellite { name: name_of(&u), ip: ips.get(&u).cloned().unwrap_or_default(), model: String::new(), uuid: u, role })
+                })
                 .collect();
             if !satellites.is_empty() && !out.sets.iter().any(|h| h.bar == uuid) {
                 out.sets.push(HomeTheatre { name: name_of(&uuid), bar: uuid, satellites, map: map.to_string() });

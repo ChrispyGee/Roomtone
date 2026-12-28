@@ -34,13 +34,23 @@ fn name_of(h: &Household, uuid: &str) -> String {
     h.rooms.iter().find(|r| r.uuid == uuid).map(|r| r.name.clone()).unwrap_or_else(|| t!("Unknown room").into())
 }
 
+/// The soundbar of a set as its model and address.
+fn bar_label(h: &Household, bar: &str) -> String {
+    match h.rooms.iter().find(|r| r.uuid == bar) {
+        Some(r) if !r.ip.is_empty() => t!("{room} ({ip})", room = r.model, ip = r.ip).to_string(),
+        Some(r) => r.model.clone(),
+        None => t!("Unknown room").to_string(),
+    }
+}
+
 /// How a satellite is named: by room, unless that is the soundbar's own room name (an amp or
 /// speaker bonded to it takes the name), when its address tells them apart.
 pub(super) fn sat_label(sat: &crate::layout::Satellite) -> String {
+    let what = if sat.model.is_empty() { &sat.name } else { &sat.model };
     if sat.ip.is_empty() {
-        sat.name.clone()
+        what.clone()
     } else {
-        t!("{room} ({ip})", room = sat.name, ip = sat.ip).to_string()
+        t!("{room} ({ip})", room = what, ip = sat.ip).to_string()
     }
 }
 
@@ -167,6 +177,10 @@ impl App {
         for (i, other) in s.households.iter().enumerate().filter(|(i, _)| *i != s.active) {
             for set in layout_of(s, other, i).into_iter().flat_map(|l| l.sets.iter()) {
                 ui.label(RichText::new(format!("{} · {}", set.name, s.system_title(&other.id))).color(TEXT()));
+                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    ui.label(RichText::new(t!("{role}: {room}", role = t!("Soundbar"), room = bar_label(other, &set.bar))).color(TEXT_DIM()));
+                });
                 for sat in &set.satellites {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
@@ -178,6 +192,10 @@ impl App {
         }
         for set in &bonds.sets {
             ui.label(RichText::new(set.name.clone()).color(TEXT()));
+            ui.horizontal(|ui| {
+                ui.add_space(12.0);
+                ui.label(RichText::new(t!("{role}: {room}", role = t!("Soundbar"), room = bar_label(h, &set.bar))).color(TEXT_DIM()));
+            });
             for sat in &set.satellites {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);

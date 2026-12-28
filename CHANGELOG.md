@@ -7,7 +7,7 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 ### Changed
 
 - **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. Software updates keep their own card.
-- **A soundbar's bonded speakers show under it in Settings › Speakers**, and the soundbar section of Speaker setup is called Home theatre. A bonded speaker that has the same room name as the soundbar (an amp, say) is shown with its address so you can tell them apart.
+- **A soundbar's bonded speakers show under it in Settings › Speakers**, and the soundbar section of Speaker setup is called Home theatre. A bonded speaker that has the same room name as the soundbar (an amp, say) is shown by its model (Connect:Amp, say, asked of the speaker itself) and address so you can tell them apart.
 
 ### Fixed
 

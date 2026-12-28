@@ -780,7 +780,7 @@ pub fn apply(s: &mut AppState, cmd: &Cmd) {
                     layout.sets.push(crate::layout::HomeTheatre { bar: bar.clone(), name: name.clone(), satellites: vec![], map: String::new() });
                 }
                 if let Some(set) = layout.sets.iter_mut().find(|h| &h.bar == bar) {
-                    set.satellites.push(crate::layout::Satellite { uuid: uuid.clone(), name: sat_name, role: *role, ip: String::new() });
+                    set.satellites.push(crate::layout::Satellite { uuid: uuid.clone(), name: sat_name, role: *role, ip: String::new(), model: String::new() });
                     set.map = crate::layout::set_map(bar, &set.map, &[(uuid.clone(), *role)]);
                 }
             }
