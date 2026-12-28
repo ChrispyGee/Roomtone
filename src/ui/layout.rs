@@ -39,6 +39,7 @@ fn role_label(r: Role) -> String {
         Role::Sub => t!("Sub").into(),
         Role::RearLeft => t!("Rear left").into(),
         Role::RearRight => t!("Rear right").into(),
+        Role::RearBoth => t!("Both rear speakers").into(),
     }
 }
 

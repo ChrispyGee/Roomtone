@@ -1367,7 +1367,7 @@ impl Mcp {
                 let sets: Vec<Value> = layout
                     .sets
                     .iter()
-                    .map(|h| json!({"soundbar": h.name, "speakers": h.satellites.iter().map(|x| json!({"room": x.name, "role": match x.role { crate::layout::Role::Sub => "sub", crate::layout::Role::RearLeft => "rear left", crate::layout::Role::RearRight => "rear right" }})).collect::<Vec<_>>()}))
+                    .map(|h| json!({"soundbar": h.name, "speakers": h.satellites.iter().map(|x| json!({"room": x.name, "role": match x.role { crate::layout::Role::Sub => "sub", crate::layout::Role::RearLeft => "rear left", crate::layout::Role::RearRight => "rear right", crate::layout::Role::RearBoth => "both rears" }})).collect::<Vec<_>>()}))
                     .collect();
                 Ok(serde_json::to_string_pretty(&json!({"stereo_pairs": pairs, "soundbar_sets": sets})).unwrap_or_default())
             }

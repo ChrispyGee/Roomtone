@@ -26,6 +26,8 @@ pub enum Role {
     Sub,
     RearLeft,
     RearRight,
+    /// One speaker (an amp, say) playing both rear channels.
+    RearBoth,
 }
 
 impl Role {
@@ -35,13 +37,17 @@ impl Role {
             Role::Sub => "SW",
             Role::RearLeft => "LR",
             Role::RearRight => "RR",
+            Role::RearBoth => "LR,RR",
         }
     }
-    pub fn from_channel(c: &str) -> Option<Role> {
-        match c {
-            "SW" => Some(Role::Sub),
-            "LR" => Some(Role::RearLeft),
-            "RR" => Some(Role::RearRight),
+    /// The role for the channels a satellite carries, as the speakers list them.
+    pub fn from_channels(ch: &[String]) -> Option<Role> {
+        let has = |c: &str| ch.iter().any(|x| x == c);
+        match (has("SW"), has("LR"), has("RR")) {
+            (true, false, false) => Some(Role::Sub),
+            (false, true, true) => Some(Role::RearBoth),
+            (false, true, false) => Some(Role::RearLeft),
+            (false, false, true) => Some(Role::RearRight),
             _ => None,
         }
     }
@@ -118,7 +124,7 @@ pub fn parse(state: &str) -> Layout {
             let satellites: Vec<Satellite> = parse_map(map)
                 .into_iter()
                 .filter(|(u, _)| *u != uuid)
-                .filter_map(|(u, ch)| ch.first().and_then(|c| Role::from_channel(c)).map(|role| Satellite { name: name_of(&u), uuid: u, role }))
+                .filter_map(|(u, ch)| Role::from_channels(&ch).map(|role| Satellite { name: name_of(&u), uuid: u, role }))
                 .collect();
             if !satellites.is_empty() && !out.sets.iter().any(|h| h.bar == uuid) {
                 out.sets.push(HomeTheatre { name: name_of(&uuid), bar: uuid, satellites, map: map.to_string() });
@@ -166,7 +172,15 @@ pub fn capture(now: &Layout) -> crate::config::SceneLayout {
             .iter()
             .map(|h| {
                 let sat = |r: Role| h.satellites.iter().find(|x| x.role == r).map(|x| x.uuid.clone());
-                SceneSet { bar: h.bar.clone(), name: h.name.clone(), sub: sat(Role::Sub), rear_left: sat(Role::RearLeft), rear_right: sat(Role::RearRight) }
+                // One speaker carrying both rears is remembered as the left and the right.
+                let both = sat(Role::RearBoth);
+                SceneSet {
+                    bar: h.bar.clone(),
+                    name: h.name.clone(),
+                    sub: sat(Role::Sub),
+                    rear_left: both.clone().or_else(|| sat(Role::RearLeft)),
+                    rear_right: both.or_else(|| sat(Role::RearRight)),
+                }
             })
             .collect(),
     }
@@ -198,7 +212,12 @@ pub fn plan(now: &Layout, want: &crate::config::SceneLayout) -> Result<Vec<Step>
             return Err(format!("{bar_name} is part of a stereo pair, so speakers can't be added to it."));
         }
         let existing = now.set_for(&set.bar);
-        let wanted = [(Role::Sub, &set.sub), (Role::RearLeft, &set.rear_left), (Role::RearRight, &set.rear_right)];
+        // The same speaker as left and right rear is one speaker playing both.
+        let wanted: Vec<(Role, &Option<String>)> = if set.rear_left.is_some() && set.rear_left == set.rear_right {
+            vec![(Role::Sub, &set.sub), (Role::RearBoth, &set.rear_left)]
+        } else {
+            vec![(Role::Sub, &set.sub), (Role::RearLeft, &set.rear_left), (Role::RearRight, &set.rear_right)]
+        };
         let mut add: Vec<(String, Role)> = vec![];
         for (role, uuid) in wanted {
             let Some(uuid) = uuid else { continue };
@@ -227,6 +246,7 @@ fn role_words(r: Role) -> &'static str {
         Role::Sub => "sub",
         Role::RearLeft => "left rear speaker",
         Role::RearRight => "right rear speaker",
+        Role::RearBoth => "rear speakers",
     }
 }
 
@@ -271,6 +291,25 @@ mod tests {
         assert_eq!(roles, vec![("RINCON_SUB", Role::Sub), ("RINCON_C", Role::RearLeft), ("RINCON_D", Role::RearRight)]);
         assert!(!l.bonded_uuids().contains(&"RINCON_K".to_string()), "a plain room isn't bonded");
         assert!(l.bonded_uuids().contains(&"RINCON_D".to_string()));
+    }
+
+    #[test]
+    fn one_speaker_playing_both_rears_is_read_as_both_rears() {
+        let state = r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_BAR" ID="RINCON_BAR:2">
+            <ZoneGroupMember UUID="RINCON_BAR" ZoneName="Cinema Room" HTSatChanMapSet="RINCON_BAR:LF,RF;RINCON_AMP:LR,RR">
+              <Satellite UUID="RINCON_AMP" ZoneName="Cinema Room" Invisible="1"/>
+            </ZoneGroupMember></ZoneGroup></ZoneGroups></ZoneGroupState>"#;
+        let l = parse(state);
+        assert_eq!(l.sets[0].satellites.len(), 1);
+        assert_eq!(l.sets[0].satellites[0].role, Role::RearBoth);
+        assert_eq!(set_map("RINCON_BAR", "", &[("RINCON_AMP".into(), Role::RearBoth)]), "RINCON_BAR:LF,RF;RINCON_AMP:LR,RR");
+        // A scene remembers it as the same speaker left and right, and asks for it back the same way.
+        let saved = capture(&l);
+        assert_eq!((saved.sets[0].rear_left.as_deref(), saved.sets[0].rear_right.as_deref()), (Some("RINCON_AMP"), Some("RINCON_AMP")));
+        assert!(plan(&l, &saved).unwrap().is_empty(), "already set up that way: nothing to do");
+        let steps = plan(&Layout::default(), &saved).unwrap();
+        assert_eq!(steps.len(), 1);
+        assert!(matches!(&steps[0].cmd, crate::backend::Cmd::AddSatellites(b, add) if b == "RINCON_BAR" && add == &vec![("RINCON_AMP".to_string(), Role::RearBoth)]));
     }
 
     #[test]
