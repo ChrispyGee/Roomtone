@@ -511,7 +511,6 @@ Loudest each room may be	So laut darf jeder Raum höchstens werden
 No limit	Kein Limit
 Quiet hours	Ruhezeiten
 Roomtone keeps what it sends under these limits: this window, the keyboard, the command line, assistants, scenes, timers and new alarms. The speakers can't hold a limit themselves, so another app, or the buttons on a speaker, can still go higher.	Roomtone hält alles, was es sendet, unter diesen Limits: dieses Fenster, die Tastatur, die Befehlszeile, Assistenten, Szenen, Timer und neue Wecker. Die Lautsprecher selbst können kein Limit halten, andere Apps oder die Tasten am Lautsprecher können also weiter aufdrehen.
-Turn a room back down if it goes over	Raum wieder herunterdrehen, wenn er zu laut wird
 Volume limits	Lautstärkelimits
 no louder than	nicht lauter als
 to	bis
@@ -692,8 +691,9 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	Die Installationsprogramme sind noch nicht signiert; dein System fragt beim ersten Start eventuell nach einer Bestätigung
 Light, dark or automatic appearance	Helles, dunkles oder automatisches Erscheinungsbild
 More tools, resources and prompts for AI assistants	Mehr Werkzeuge, Ressourcen und Vorlagen für KI-Assistenten
+Firmware updates	Firmware-Updates
 Live changes	Live-Änderungen
-Speaker updates	Sprecher-Updates
+Reduce volume if room exceeds limit	Lautstärke senken, wenn ein Raum das Limit überschreitet
 Instant updates from the speakers	Sofortige Updates von den Lautsprechern
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	Die Lautsprecher melden Roomtone, wenn sich etwas ändert. Änderungen von anderswo erscheinen sofort, und es wird deutlich weniger Netzwerkverkehr gebraucht. Dieser Computer muss Verbindungen von den Lautsprechern annehmen.
 Works with real speakers, not the demo system.	Funktioniert mit echten Lautsprechern, nicht mit dem Demo-System.
@@ -911,7 +911,7 @@ Lyrics now wait and try again when the lyrics service is busy	Songtexte warten j
 Speakers on Wi-Fi, such as the Sonos One SL, now show as Wireless	Lautsprecher im WLAN, etwa der Sonos One SL, werden jetzt als „Drahtlos“ angezeigt
 Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms.	Experimentell: Fügt Wecker zur Seitenleiste hinzu, um die Wecker der Lautsprecher zu sehen und einzustellen.
 Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music.	Fügt Szenen zur Seitenleiste und Kurzbefehle zur Startseite hinzu, für Einstellungen von Räumen, Lautstärken und Musik per Klick.
-Allow installing updates	Installieren von Updates erlauben
+Allow firmware updates	Firmware-Updates erlauben
 Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes.	Prüfen ist immer möglich. Das Installieren wurde noch nicht an echten Lautsprechern ausprobiert: Die Lautsprecher starten neu und die Musik stoppt für einige Minuten.
 Pages you use	Seiten, die du nutzt
 Show Alarms	Wecker anzeigen

@@ -511,7 +511,6 @@ Loudest each room may be	Hoogste volume van elke kamer
 No limit	Geen limiet
 Quiet hours	Stille uren
 Roomtone keeps what it sends under these limits: this window, the keyboard, the command line, assistants, scenes, timers and new alarms. The speakers can't hold a limit themselves, so another app, or the buttons on a speaker, can still go higher.	Roomtone houdt alles wat het verstuurt onder deze limieten: dit venster, het toetsenbord, de opdrachtregel, assistenten, scènes, timers en nieuwe wekkers. De speakers kunnen zelf geen limiet vasthouden, dus een andere app of de knoppen op een speaker kunnen nog harder.
-Turn a room back down if it goes over	Zet een kamer weer zachter als hij te hard gaat
 Volume limits	Volumelimieten
 no louder than	niet harder dan
 to	tot
@@ -692,8 +691,9 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	De installatieprogramma’s zijn nog niet ondertekend, dus je systeem vraagt mogelijk om bevestiging bij de eerste start
 Light, dark or automatic appearance	Lichte, donkere of automatische weergave
 More tools, resources and prompts for AI assistants	Meer tools, bronnen en prompts voor AI-assistenten
+Firmware updates	Firmware-updates
 Live changes	Live wijzigingen
-Speaker updates	Updates van de speakers
+Reduce volume if room exceeds limit	Volume verlagen als een kamer de limiet overschrijdt
 Instant updates from the speakers	Directe updates van de speakers
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	De speakers melden aan Roomtone wanneer er iets verandert, zodat wijzigingen van elders meteen verschijnen en er veel minder netwerkverkeer nodig is. Deze computer moet verbindingen van de speakers accepteren.
 Works with real speakers, not the demo system.	Werkt met echte speakers, niet met het demosysteem.
@@ -911,7 +911,7 @@ Lyrics now wait and try again when the lyrics service is busy	Songteksten wachte
 Speakers on Wi-Fi, such as the Sonos One SL, now show as Wireless	Speakers op wifi, zoals de Sonos One SL, worden nu als ‘Draadloos’ getoond
 Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms.	Experimenteel: Voegt Wekkers toe aan de zijbalk, om de wekkers van de speakers te zien en in te stellen.
 Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music.	Voegt Scènes toe aan de zijbalk en snelkoppelingen op Start, voor kamers, volumes en muziek met één klik.
-Allow installing updates	Installeren van updates toestaan
+Allow firmware updates	Firmware-updates toestaan
 Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes.	Controleren kan altijd. Installeren is nog niet op echte speakers geprobeerd: de speakers starten opnieuw op en de muziek stopt een paar minuten.
 Pages you use	Pagina's die je gebruikt
 Show Alarms	Wekkers tonen
