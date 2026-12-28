@@ -659,7 +659,6 @@ Check for updates first.	Recherchez d'abord des mises à jour.
 Couldn't check: {error}	Vérification impossible : {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Chaque enceinte de ce système télécharge la version {version} et redémarre. La musique s'arrête quelques minutes. Laissez les enceintes branchées jusqu'à leur retour.
 Sending the update to speaker {n} of {total}…	Envoi de la mise à jour à l'enceinte {n} sur {total}…
-Software updates	Mises à jour logicielles
 Some speakers didn't take the update: {rooms}	Certaines enceintes n'ont pas accepté la mise à jour : {rooms}
 That system isn't available right now	Ce système n'est pas disponible pour le moment
 That update is for the other kind of system, so it wasn't installed.	Cette mise à jour est destinée à l'autre type de système ; elle n'a donc pas été installée.

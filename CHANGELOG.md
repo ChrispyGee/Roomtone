@@ -6,9 +6,9 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
-- **The assistant switch for installing speaker software is now called Firmware updates** (it was "Speaker updates"), so it can't be mistaken for the Live changes switch. The Features switch *Allow installing updates* is now *Allow firmware updates*.
+- **The assistant switch for installing speaker software is now called Firmware updates** (it was "Speaker updates"), so it can't be mistaken for the Live changes switch. The Software updates card in Settings › Speakers is now Firmware updates as well. The Features switch *Allow installing updates* is now *Allow firmware updates*.
 - **The volume-limit switch now reads "Reduce volume if room exceeds limit"** (it was "Turn a room back down if it goes over"). It does the same thing.
-- **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. Software updates keep their own card.
+- **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. The firmware card (formerly Software updates) is now Firmware updates too.
 - **A soundbar's bonded speakers show under it in Settings › Speakers**, and the soundbar section of Speaker setup is called Home theatre. A bonded speaker that has the same room name as the soundbar (an amp, say) is shown by its model (Connect:Amp, say, asked of the speaker itself) and address so you can tell them apart.
 
 ### Fixed

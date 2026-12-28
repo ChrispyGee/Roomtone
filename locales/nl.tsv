@@ -659,7 +659,6 @@ Check for updates first.	Zoek eerst naar updates.
 Couldn't check: {error}	Kon niet controleren: {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Elke speaker in dit systeem downloadt versie {version} en start opnieuw op. De muziek stopt een paar minuten. Laat de speakers aangesloten tot ze terug zijn.
 Sending the update to speaker {n} of {total}…	Update wordt naar speaker {n} van {total} gestuurd…
-Software updates	Software-updates
 Some speakers didn't take the update: {rooms}	Sommige speakers namen de update niet aan: {rooms}
 That system isn't available right now	Dat systeem is nu niet beschikbaar
 That update is for the other kind of system, so it wasn't installed.	Die update is voor het andere soort systeem, dus hij is niet geïnstalleerd.

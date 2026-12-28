@@ -3167,7 +3167,7 @@ impl App {
         if s.households.is_empty() {
             return;
         }
-        experimental_title(ui, t!("Software updates"));
+        experimental_title(ui, t!("Firmware updates"));
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             for (i, h) in s.households.iter().enumerate() {

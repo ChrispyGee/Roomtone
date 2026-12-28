@@ -659,7 +659,6 @@ Check for updates first.	Suche zuerst nach Updates.
 Couldn't check: {error}	Prüfung nicht möglich: {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Jeder Lautsprecher in diesem System lädt Version {version} herunter und startet neu. Die Musik stoppt für ein paar Minuten. Lass die Lautsprecher eingesteckt, bis sie zurück sind.
 Sending the update to speaker {n} of {total}…	Update wird an Lautsprecher {n} von {total} gesendet…
-Software updates	Software-Updates
 Some speakers didn't take the update: {rooms}	Einige Lautsprecher haben das Update nicht angenommen: {rooms}
 That system isn't available right now	Dieses System ist gerade nicht verfügbar
 That update is for the other kind of system, so it wasn't installed.	Dieses Update ist für die andere Systemart und wurde daher nicht installiert.
