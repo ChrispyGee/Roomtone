@@ -34,11 +34,45 @@ fn name_of(h: &Household, uuid: &str) -> String {
     h.rooms.iter().find(|r| r.uuid == uuid).map(|r| r.name.clone()).unwrap_or_else(|| t!("Unknown room").into())
 }
 
+/// The soundbar of a set as its model and address.
+fn bar_label(h: &Household, bar: &str) -> String {
+    match h.rooms.iter().find(|r| r.uuid == bar) {
+        Some(r) if !r.ip.is_empty() => t!("{room} ({ip})", room = r.model, ip = r.ip).to_string(),
+        Some(r) => r.model.clone(),
+        None => t!("Unknown room").to_string(),
+    }
+}
+
+/// How a satellite is named: by room, unless that is the soundbar's own room name (an amp or
+/// speaker bonded to it takes the name), when its address tells them apart.
+pub(super) fn sat_label(sat: &crate::layout::Satellite) -> String {
+    let what = if sat.model.is_empty() { &sat.name } else { &sat.model };
+    if sat.ip.is_empty() {
+        what.clone()
+    } else {
+        t!("{room} ({ip})", room = what, ip = sat.ip).to_string()
+    }
+}
+
+/// How the speakers of system `i` are bonded, if it has been read.
+pub(super) fn layout_of<'a>(s: &'a AppState, h: &Household, i: usize) -> Option<&'a crate::layout::Layout> {
+    if i == s.active {
+        s.layout.as_ref()
+    } else {
+        s.other_layouts.get(&h.id)
+    }
+}
+
+pub(super) fn role_text(r: Role) -> String {
+    role_label(r)
+}
+
 fn role_label(r: Role) -> String {
     match r {
         Role::Sub => t!("Sub").into(),
         Role::RearLeft => t!("Rear left").into(),
         Role::RearRight => t!("Rear right").into(),
+        Role::RearBoth => t!("Both rear speakers").into(),
     }
 }
 
@@ -138,13 +172,34 @@ impl App {
 
         // ---- soundbar speakers ----
         ui.add_space(10.0);
-        ui.label(RichText::new(t!("Soundbar speakers")).strong().color(TEXT()));
+        ui.label(RichText::new(t!("Home theatre")).strong().color(TEXT()));
+        // Other systems' set-ups are shown but changed only while that system is the active one.
+        for (i, other) in s.households.iter().enumerate().filter(|(i, _)| *i != s.active) {
+            for set in layout_of(s, other, i).into_iter().flat_map(|l| l.sets.iter()) {
+                ui.label(RichText::new(format!("{} · {}", set.name, s.system_title(&other.id))).color(TEXT()));
+                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    ui.label(RichText::new(t!("{role}: {room}", role = t!("Soundbar"), room = bar_label(other, &set.bar))).color(TEXT_DIM()));
+                });
+                for sat in &set.satellites {
+                    ui.horizontal(|ui| {
+                        ui.add_space(12.0);
+                        ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat_label(sat))).color(TEXT_DIM()));
+                    });
+                }
+                ui.label(RichText::new(t!("Switch to that system to change it.")).size(12.5).color(TEXT_FAINT()));
+            }
+        }
         for set in &bonds.sets {
             ui.label(RichText::new(set.name.clone()).color(TEXT()));
+            ui.horizontal(|ui| {
+                ui.add_space(12.0);
+                ui.label(RichText::new(t!("{role}: {room}", role = t!("Soundbar"), room = bar_label(h, &set.bar))).color(TEXT_DIM()));
+            });
             for sat in &set.satellites {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
-                    ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat.name)).color(TEXT_DIM()));
+                    ui.label(RichText::new(t!("{role}: {room}", role = role_label(sat.role), room = sat_label(sat))).color(TEXT_DIM()));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if pill(ui, None, t!("Remove"), false).clicked() {
                             self.layout_confirm = Some((

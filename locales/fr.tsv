@@ -427,8 +427,11 @@ They become one room, named after the left speaker. Only two identical speakers 
 No other room is the same model, so there is nothing to pair it with.	Aucune autre pièce n'est du même modèle, rien à apparier.
 Soundbar speakers	Enceintes de la barre de son
 Rear left	Arrière gauche
+Both rear speakers	Les deux arrière
 Rear right	Arrière droite
 {role}: {room}	{role} : {room}
+{room} ({ip})	{room} ({ip})
+Switch to that system to change it.	Passez à ce système pour le modifier.
 Remove	Retirer
 Take the {role} off {bar}?	Retirer {role} de {bar} ?
 It becomes a room of its own again.	Elle redevient une pièce à part entière.
@@ -508,7 +511,6 @@ Loudest each room may be	Volume maximal de chaque pièce
 No limit	Aucune limite
 Quiet hours	Heures calmes
 Roomtone keeps what it sends under these limits: this window, the keyboard, the command line, assistants, scenes, timers and new alarms. The speakers can't hold a limit themselves, so another app, or the buttons on a speaker, can still go higher.	Roomtone garde ce qu'il envoie sous ces limites : cette fenêtre, le clavier, la ligne de commande, les assistants, les scènes, les minuteurs et les nouvelles alarmes. Les enceintes ne peuvent pas tenir de limite elles-mêmes : une autre appli ou les boutons d'une enceinte peuvent donc monter plus haut.
-Turn a room back down if it goes over	Rebaisser une pièce si elle dépasse
 Volume limits	Limites de volume
 no louder than	pas plus fort que
 to	à
@@ -657,7 +659,6 @@ Check for updates first.	Recherchez d'abord des mises à jour.
 Couldn't check: {error}	Vérification impossible : {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Chaque enceinte de ce système télécharge la version {version} et redémarre. La musique s'arrête quelques minutes. Laissez les enceintes branchées jusqu'à leur retour.
 Sending the update to speaker {n} of {total}…	Envoi de la mise à jour à l'enceinte {n} sur {total}…
-Software updates	Mises à jour logicielles
 Some speakers didn't take the update: {rooms}	Certaines enceintes n'ont pas accepté la mise à jour : {rooms}
 That system isn't available right now	Ce système n'est pas disponible pour le moment
 That update is for the other kind of system, so it wasn't installed.	Cette mise à jour est destinée à l'autre type de système ; elle n'a donc pas été installée.
@@ -689,7 +690,9 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Pro
 The installers aren't signed yet, so your system may ask you to confirm the first launch	Les programmes d’installation ne sont pas encore signés : votre système peut demander de confirmer le premier lancement
 Light, dark or automatic appearance	Apparence claire, sombre ou automatique
 More tools, resources and prompts for AI assistants	Plus d’outils, de ressources et de suggestions pour les assistants IA
-Speaker updates	Mises à jour des enceintes
+Firmware updates	Mises à jour du firmware
+Live changes	Changements en direct
+Reduce volume if room exceeds limit	Baisser le volume si la pièce dépasse la limite
 Instant updates from the speakers	Mises à jour instantanées des enceintes
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	Les enceintes préviennent Roomtone quand quelque chose change : les changements faits ailleurs apparaissent aussitôt et il faut bien moins de trafic réseau. Cet ordinateur doit accepter les connexions des enceintes.
 Works with real speakers, not the demo system.	Fonctionne avec de vraies enceintes, pas avec le système de démonstration.
@@ -907,7 +910,7 @@ Lyrics now wait and try again when the lyrics service is busy	Les paroles patien
 Speakers on Wi-Fi, such as the Sonos One SL, now show as Wireless	Les enceintes en Wi-Fi, comme la Sonos One SL, s'affichent désormais « Sans fil »
 Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms.	Expérimental : Ajoute Réveils à la barre latérale, pour voir et régler les réveils des enceintes.
 Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music.	Ajoute Scènes à la barre latérale et des raccourcis à l'Accueil, pour régler pièces, volumes et musique en un clic.
-Allow installing updates	Autoriser l'installation des mises à jour
+Allow firmware updates	Autoriser les mises à jour du firmware
 Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes.	La vérification est toujours possible. L'installation n'a pas encore été essayée sur de vraies enceintes : elles redémarrent et la musique s'arrête quelques minutes.
 Pages you use	Pages que vous utilisez
 Show Alarms	Afficher Réveils

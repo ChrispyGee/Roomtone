@@ -111,7 +111,7 @@ Read from the track's address and its DIDL-Lite `TrackMetaData` (from `GetPositi
 
 ## 6b. Events (UPnP `SUBSCRIBE`)
 
-Used by `net::events` when *Speaker updates* is on. Plain HTTP on port 1400:
+Used by `net::events` when *Live changes* is on. Plain HTTP on port 1400:
 
 | Step | Request |
 | --- | --- |

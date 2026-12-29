@@ -4,8 +4,16 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+
+- **The assistant switch for installing speaker software is now called Firmware updates** (it was "Speaker updates"), so it can't be mistaken for the Live changes switch. The Software updates card in Settings › Speakers is now Firmware updates as well. The Features switch *Allow installing updates* is now *Allow firmware updates*.
+- **The volume-limit switch now reads "Reduce volume if room exceeds limit"** (it was "Turn a room back down if it goes over"). It does the same thing.
+- **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. The firmware card (formerly Software updates) is now Firmware updates too.
+- **A soundbar's bonded speakers show under it in Settings › Speakers**, and the soundbar section of Speaker setup is called Home theatre. A bonded speaker that has the same room name as the soundbar (an amp, say) is shown by its model (Connect:Amp, say, asked of the speaker itself) and address so you can tell them apart.
+
 ### Fixed
 
+- **A soundbar with one speaker playing both rears shows correctly.** An amp bonded to a Beam as both surround speakers (channels `LR,RR`) was read as the left rear only. It now shows as "Both rear speakers", is remembered in scenes as the same speaker left and right, and is put back that way. Found on a real Beam on S1 software bonded with a Connect:Amp; read from that system, not changed on it.
 - **Changing a speaker's set-up twice in a row no longer fails.** A Beam refused to add a rear speaker 8 seconds after one was removed (HTTP 500, code 800) and accepted the same request 20 seconds later. Making or splitting a stereo pair and adding or removing a sub or rear speaker are now asked again every 4 seconds, up to 8 times, while the speaker answers HTTP 500; any other refusal comes straight back. Found on a real Beam bonded with two Play:3 speakers; the retry is checked by a unit test and **on the real Beam: removing both rear speakers and adding them straight back succeeded after about 26 seconds of retries** (an ignored test, `real_soundbar_remove_and_add_straight_away`).
 
 ## [0.9.9] — 2026-12-22

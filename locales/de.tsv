@@ -427,8 +427,11 @@ They become one room, named after the left speaker. Only two identical speakers 
 No other room is the same model, so there is nothing to pair it with.	Kein anderer Raum hat dasselbe Modell, also gibt es nichts zum Koppeln.
 Soundbar speakers	Soundbar-Lautsprecher
 Rear left	Hinten links
+Both rear speakers	Beide hinteren Lautsprecher
 Rear right	Hinten rechts
 {role}: {room}	{role}: {room}
+{room} ({ip})	{room} ({ip})
+Switch to that system to change it.	Wechsle zu diesem System, um es zu ändern.
 Remove	Entfernen
 Take the {role} off {bar}?	{role} von {bar} entfernen?
 It becomes a room of its own again.	Es wird wieder zu einem eigenen Raum.
@@ -508,7 +511,6 @@ Loudest each room may be	So laut darf jeder Raum höchstens werden
 No limit	Kein Limit
 Quiet hours	Ruhezeiten
 Roomtone keeps what it sends under these limits: this window, the keyboard, the command line, assistants, scenes, timers and new alarms. The speakers can't hold a limit themselves, so another app, or the buttons on a speaker, can still go higher.	Roomtone hält alles, was es sendet, unter diesen Limits: dieses Fenster, die Tastatur, die Befehlszeile, Assistenten, Szenen, Timer und neue Wecker. Die Lautsprecher selbst können kein Limit halten, andere Apps oder die Tasten am Lautsprecher können also weiter aufdrehen.
-Turn a room back down if it goes over	Raum wieder herunterdrehen, wenn er zu laut wird
 Volume limits	Lautstärkelimits
 no louder than	nicht lauter als
 to	bis
@@ -657,7 +659,6 @@ Check for updates first.	Suche zuerst nach Updates.
 Couldn't check: {error}	Prüfung nicht möglich: {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Jeder Lautsprecher in diesem System lädt Version {version} herunter und startet neu. Die Musik stoppt für ein paar Minuten. Lass die Lautsprecher eingesteckt, bis sie zurück sind.
 Sending the update to speaker {n} of {total}…	Update wird an Lautsprecher {n} von {total} gesendet…
-Software updates	Software-Updates
 Some speakers didn't take the update: {rooms}	Einige Lautsprecher haben das Update nicht angenommen: {rooms}
 That system isn't available right now	Dieses System ist gerade nicht verfügbar
 That update is for the other kind of system, so it wasn't installed.	Dieses Update ist für die andere Systemart und wurde daher nicht installiert.
@@ -689,7 +690,9 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	Die Installationsprogramme sind noch nicht signiert; dein System fragt beim ersten Start eventuell nach einer Bestätigung
 Light, dark or automatic appearance	Helles, dunkles oder automatisches Erscheinungsbild
 More tools, resources and prompts for AI assistants	Mehr Werkzeuge, Ressourcen und Vorlagen für KI-Assistenten
-Speaker updates	Sprecher-Updates
+Firmware updates	Firmware-Updates
+Live changes	Live-Änderungen
+Reduce volume if room exceeds limit	Lautstärke senken, wenn ein Raum das Limit überschreitet
 Instant updates from the speakers	Sofortige Updates von den Lautsprechern
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	Die Lautsprecher melden Roomtone, wenn sich etwas ändert. Änderungen von anderswo erscheinen sofort, und es wird deutlich weniger Netzwerkverkehr gebraucht. Dieser Computer muss Verbindungen von den Lautsprechern annehmen.
 Works with real speakers, not the demo system.	Funktioniert mit echten Lautsprechern, nicht mit dem Demo-System.
@@ -907,7 +910,7 @@ Lyrics now wait and try again when the lyrics service is busy	Songtexte warten j
 Speakers on Wi-Fi, such as the Sonos One SL, now show as Wireless	Lautsprecher im WLAN, etwa der Sonos One SL, werden jetzt als „Drahtlos“ angezeigt
 Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms.	Experimentell: Fügt Wecker zur Seitenleiste hinzu, um die Wecker der Lautsprecher zu sehen und einzustellen.
 Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music.	Fügt Szenen zur Seitenleiste und Kurzbefehle zur Startseite hinzu, für Einstellungen von Räumen, Lautstärken und Musik per Klick.
-Allow installing updates	Installieren von Updates erlauben
+Allow firmware updates	Firmware-Updates erlauben
 Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes.	Prüfen ist immer möglich. Das Installieren wurde noch nicht an echten Lautsprechern ausprobiert: Die Lautsprecher starten neu und die Musik stoppt für einige Minuten.
 Pages you use	Seiten, die du nutzt
 Show Alarms	Wecker anzeigen

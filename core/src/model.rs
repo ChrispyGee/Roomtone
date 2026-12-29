@@ -831,6 +831,8 @@ pub struct AppState {
     pub alarms_zone_unset: bool,
     /// How the speakers are bonded (read when the speaker setup is opened).
     pub layout: Option<crate::layout::Layout>,
+    /// The same for the systems that are not the active one, by system id (read-only in the app).
+    pub other_layouts: std::collections::HashMap<String, crate::layout::Layout>,
     /// Demo system only: rooms that are bonded into another (hidden until split off again).
     pub parked_rooms: Vec<Room>,
     pub toasts: Vec<Toast>,
@@ -1004,6 +1006,7 @@ impl Default for AppState {
             alarms: None,
             alarms_zone_unset: false,
             layout: None,
+            other_layouts: Default::default(),
             parked_rooms: vec![],
             toasts: vec![],
             manual_ips: vec![],

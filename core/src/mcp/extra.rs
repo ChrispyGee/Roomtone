@@ -886,7 +886,11 @@ impl Mcp {
                 } else {
                     "Quiet hours are off.\n".to_string()
                 });
-                out.push_str(if l.keep_down { "Roomtone turns a room back down if it goes over." } else { "Roomtone doesn't turn rooms back down." });
+                out.push_str(if l.keep_down {
+                    "Roomtone reduces the volume if a room exceeds its limit."
+                } else {
+                    "Roomtone doesn't reduce the volume of rooms that exceed their limit."
+                });
                 set_structured(json!({
                     "rooms": l.rooms.iter().map(|r| json!({"room": name_of(&r.room), "max": r.max})).collect::<Vec<_>>(),
                     "quiet": {"enabled": l.quiet.enabled, "from": hm(l.quiet.from), "to": hm(l.quiet.to), "max": l.quiet.max},

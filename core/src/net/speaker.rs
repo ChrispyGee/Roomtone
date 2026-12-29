@@ -538,7 +538,21 @@ fn bonded(ip: &str, uuid: &str) -> Bonded {
 /// How the speakers are bonded now (stereo pairs and home-theatre sets), read from any one of them.
 pub fn read_layout(ip: &str) -> R<crate::layout::Layout> {
     let state = call(ip, soap::ZONE_TOPOLOGY, "GetZoneGroupState", &[])?.get("ZoneGroupState").cloned().ok_or("The speaker gave no layout")?;
-    Ok(crate::layout::parse(&state))
+    let mut layout = crate::layout::parse(&state);
+    // A bonded speaker has no room of its own to read a model from, so ask it.
+    for set in &mut layout.sets {
+        for sat in set.satellites.iter_mut().filter(|s| !s.ip.is_empty()) {
+            sat.model = model_of(&sat.ip).unwrap_or_default();
+        }
+    }
+    Ok(layout)
+}
+
+/// A speaker's model as it names itself, without the "Sonos " in front.
+fn model_of(ip: &str) -> Option<String> {
+    let text = soap::get_text(&format!("http://{ip}:1400/xml/device_description.xml")).ok()?;
+    let name = crate::s2::parse_description(&text)?.model_name;
+    Some(name.strip_prefix("Sonos ").unwrap_or(&name).to_string())
 }
 
 /// Make two identical speakers a stereo pair. Asked of the left one.

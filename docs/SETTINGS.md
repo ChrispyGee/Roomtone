@@ -33,7 +33,7 @@ How the file behaves:
 
 ## Settings page
 
-**Experimental features have their switches in one place, the *Features* tab.** Each is off by default and tagged *Experimental*: *Show Alarms*, the now-playing display, lyrics, album years, stream details, *Play on this computer*, *Play on Cast devices*, *Allow installing updates* and *Allow changing speaker setup*. A feature's own settings stay in the tab they belong to and appear only while its switch is on (for example the now-playing display's address and room under *Playback*, the Cast devices found under *Speakers*). The sections below say where each setting is; for the experimental ones the switch is in *Features*.
+**Experimental features have their switches in one place, the *Features* tab.** Each is off by default and tagged *Experimental*: *Show Alarms*, the now-playing display, lyrics, album years, stream details, *Play on this computer*, *Play on Cast devices*, *Allow firmware updates* and *Allow changing speaker setup*. A feature's own settings stay in the tab they belong to and appear only while its switch is on (for example the now-playing display's address and room under *Playback*, the Cast devices found under *Speakers*). The sections below say where each setting is; for the experimental ones the switch is in *Features*.
 
 Open it from the sidebar. It is a row of eight tabs with one shown at a time, in this order: **About**, **Playback**, **Services**, **Speakers**, **Appearance**, **Features**, **Assistants** and **Backups**. **About** is selected when the app starts. Where each setting below lives: *Playback*: listening history, lyrics; *Services*: the free sources and streaming-service sign-ins; *Speakers*: systems and rooms, connection, software updates, instant updates; *Appearance*: light or dark, *Pages you use*, language; *About*: the about card and new versions of Roomtone. The sections, in this guide's order:
 
@@ -46,12 +46,12 @@ Each system (S1 and S2 are shown separately) lists its rooms with their model an
 ### Pages you use
 *Show Alarms* and *Show Scenes* add those pages to the sidebar (Scenes also adds its shortcuts to Home). Both are **off by default** so the app stays simple if you don't use them; someone who already had scenes keeps seeing them until they switch the page off. Fields: `show_alarms`, `show_scenes` (true/false; absent means "not chosen yet"). The speakers' own alarms keep working whether or not the page is shown. Alarms is tagged *Experimental* (little testing on real speakers). If the system has no time zone set (a new speaker not fully set up), the page says its alarms won't ring and to set the time zone in the Sonos app.
 
-### Software updates (experimental)
-*Allow installing updates* (`allow_update_install`, off by default) decides whether the *Update all speakers* button is offered. Installing hasn't been tried on real speakers yet, so it's off until you switch it on; checking is always possible.
+### Firmware updates (experimental)
+*Allow firmware updates* (`allow_update_install`, off by default) decides whether the *Update all speakers* button is offered. Installing hasn't been tried on real speakers yet, so it's off until you switch it on; checking is always possible.
 *Check for updates* asks each system's own update service whether newer speaker software exists. *Update all speakers* asks for confirmation, then installs on every speaker of that system and shows how many speakers are on the new software (speakers that aren't answering are counted as restarting) until all are, or says so after 45 minutes if they aren't. S1 systems are only offered S1 updates; moving S1 to S2 isn't possible from the app. Nothing here is saved by Roomtone.
 
 ### Can this system move to S2?
-Under an S1 system in *Software updates*, *Check my speakers* asks each speaker which model it is (read-only: nothing is changed) and lists every room with its model, model number and hardware version, and one of:
+Under an S1 system in *Firmware updates*, *Check my speakers* asks each speaker which model it is (read-only: nothing is changed) and lists every room with its model, model number and hardware version, and one of:
 - **Already on S2**: it runs S2 software.
 - **Can run S2**: its model isn't on Sonos's list of products that can't.
 - **Can't run S2**: Zone Players, controllers and the Bridge (model numbers `ZP80`, `ZP100`, `CR100`, `CR200`, `BR100`).
@@ -83,7 +83,7 @@ File: `menu_bar` (`true` / `false`), default `false`; `menu_bar_keep` (`true` / 
 *App language*: **Automatic** (follows your computer's language), or English, German, French, Spanish, Italian or Dutch. Changes at once; anything not yet translated shows in English.
 File: `language` (`"auto"` or `"en"`, `"de"`, `"fr"`, `"es"`, `"it"`, `"nl"`). Default `auto`. For one run only: `--lang`, or the `ROOMTONE_LANG` environment variable.
 
-### Speaker updates (instant updates)
+### Live changes (instant updates)
 *Instant updates from the speakers*: when on, the speakers tell Roomtone when something changes (playing, volume, grouping), so changes made in other apps or on the speakers show up at once, and Roomtone asks them far less often. The status line says how many speakers are sending updates, or that some can't reach this computer.
 
 - Needs your computer to accept connections from the speakers on your home network. If a firewall asks, allow Roomtone. If it can't get through, Roomtone quietly keeps asking the usual way, so nothing breaks.
@@ -121,7 +121,7 @@ File: `volume_step` (`1`, `2`, `5` or `10`), default `5`; any other number is re
 Add `?text=0` to the address to hide the song's name, `?fit=cover` to fill the screen, `?size=1200` to ask for a particular cover size. The same address ending in `art.jpg` is just the cover (a JPEG) and ending in `now.json` is a description (`playing`, `title`, `artist`, `album`, `room`, `has_art`, `id`), for frames, Home Assistant and scripts. Details: SPEC §4.8a.
 File: `frame` (see the table below). To use it with `--headless` and no window, set `"enabled": true` in the file.
 ### Volume limits
-*Settings › Playback › Volume limits*: a highest volume for each room, and quiet hours. **Roomtone applies them to what it sends** (this window and the keyboard, the command line, assistants, scenes, timers and new or saved alarms). The speakers can't hold a limit themselves, so **another app, or the buttons on a speaker, can still go higher**; the *Turn a room back down if it goes over* switch (off by default) makes Roomtone lower such a room every few seconds, but only while Roomtone is open.
+*Settings › Playback › Volume limits*: a highest volume for each room, and quiet hours. **Roomtone applies them to what it sends** (this window and the keyboard, the command line, assistants, scenes, timers and new or saved alarms). The speakers can't hold a limit themselves, so **another app, or the buttons on a speaker, can still go higher**; the *Reduce volume if room exceeds limit* switch (off by default) makes Roomtone lower such a room every few seconds, but only while Roomtone is open.
 - *Loudest each room may be*: drag or type 0 to 99 for a room, or leave it at *No limit* (100). A group stops where its loudest room reaches its limit. A room already over its limit isn't raised further, but can be lowered.
 - *Quiet hours*: from, to, and *no louder than*. Every room is held to the lower of its own limit and this. It uses the speakers' clock (the home's local time). Alarms and timers are held to the room's limit, not to quiet hours.
 File: `volume_limits` with `rooms` (a list of `{ "room": <room id>, "max": 0-99 }`), `quiet` (`enabled`, `from` and `to` in minutes after midnight, `max`) and `keep_down` (true/false). Room ids are the speakers' own (see `speakers.json`); the window is the easy way to set them.
@@ -139,7 +139,7 @@ Lets AI assistants that support MCP see and control your speakers. **Off until y
 | *Saved items* | `allow_saved` | on | Within *change things*: favorites, stations, podcasts, saved groups, scenes, saving the queue as a playlist. |
 | *Alarms* | `allow_alarms` | on | Make, delete, turn on and off alarms. |
 | *Room names and sound* | `allow_names` | on | Rename rooms; change bass, treble and other sound settings (including a room's sub, surround and lip-sync settings); blink a speaker's light to find it. |
-| *Speaker updates* | `allow_updates` | **off** | Install new speaker software (they restart). Always possible in the app. |
+| *Firmware updates* | `allow_updates` | **off** | Install new speaker software (they restart). Always possible in the app. |
 | *Save files* and *Choose folder* | `allow_files`, `files_folder` | **off**, none | Assistants may save backups and playlist exports, only into the folder you choose. A folder is needed before this does anything. |
 | *Allow other computers* | `allow_network` | off | Off: only this computer can connect (`127.0.0.1`). On: assistants elsewhere in your home can connect, with the access key. |
 | *Port* | `port` | 8790 | The port of the web address (1024–65535). |

@@ -427,8 +427,11 @@ They become one room, named after the left speaker. Only two identical speakers 
 No other room is the same model, so there is nothing to pair it with.	Ninguna otra habitación es del mismo modelo, así que no hay con qué emparejarlo.
 Soundbar speakers	Altavoces de la barra de sonido
 Rear left	Trasero izquierdo
+Both rear speakers	Ambos traseros
 Rear right	Trasero derecho
 {role}: {room}	{role}: {room}
+{room} ({ip})	{room} ({ip})
+Switch to that system to change it.	Cambia a ese sistema para modificarlo.
 Remove	Quitar
 Take the {role} off {bar}?	¿Quitar {role} de {bar}?
 It becomes a room of its own again.	Vuelve a ser una habitación propia.
@@ -508,7 +511,6 @@ Loudest each room may be	Volumen máximo de cada habitación
 No limit	Sin límite
 Quiet hours	Horas de silencio
 Roomtone keeps what it sends under these limits: this window, the keyboard, the command line, assistants, scenes, timers and new alarms. The speakers can't hold a limit themselves, so another app, or the buttons on a speaker, can still go higher.	Roomtone mantiene lo que envía por debajo de estos límites: esta ventana, el teclado, la línea de comandos, los asistentes, las escenas, los temporizadores y las alarmas nuevas. Los altavoces no pueden guardar un límite por sí mismos, así que otra app o los botones de un altavoz pueden subir más.
-Turn a room back down if it goes over	Volver a bajar una habitación si se pasa
 Volume limits	Límites de volumen
 no louder than	no más alto que
 to	hasta
@@ -657,7 +659,6 @@ Check for updates first.	Busca actualizaciones primero.
 Couldn't check: {error}	No se pudo comprobar: {error}
 Every speaker in this system downloads version {version} and restarts. Music stops for a few minutes. Keep the speakers plugged in until they're back.	Todos los altavoces de este sistema descargan la versión {version} y se reinician. La música se detiene unos minutos. Mantén los altavoces enchufados hasta que vuelvan.
 Sending the update to speaker {n} of {total}…	Enviando la actualización al altavoz {n} de {total}…
-Software updates	Actualizaciones de software
 Some speakers didn't take the update: {rooms}	Algunos altavoces no aceptaron la actualización: {rooms}
 That system isn't available right now	Ese sistema no está disponible ahora
 That update is for the other kind of system, so it wasn't installed.	Esa actualización es para el otro tipo de sistema, así que no se instaló.
@@ -689,7 +690,9 @@ Installers for macOS, Windows and Linux (.dmg, setup program, .deb and .rpm)	Ins
 The installers aren't signed yet, so your system may ask you to confirm the first launch	Los instaladores aún no están firmados, así que tu sistema puede pedirte confirmar el primer inicio
 Light, dark or automatic appearance	Apariencia clara, oscura o automática
 More tools, resources and prompts for AI assistants	Más herramientas, recursos e indicaciones para asistentes de IA
-Speaker updates	Actualizaciones de los altavoces
+Firmware updates	Actualizaciones de firmware
+Live changes	Cambios en directo
+Reduce volume if room exceeds limit	Reducir el volumen si la sala supera el límite
 Instant updates from the speakers	Actualizaciones instantáneas de los altavoces
 The speakers tell Roomtone when something changes, so changes made elsewhere show up at once and far less network traffic is needed. Needs this computer to accept connections from the speakers.	Los altavoces avisan a Roomtone cuando algo cambia, así que los cambios hechos en otro sitio aparecen al instante y hace falta mucho menos tráfico de red. Este equipo debe aceptar conexiones de los altavoces.
 Works with real speakers, not the demo system.	Funciona con altavoces reales, no con el sistema de demostración.
@@ -907,7 +910,7 @@ Lyrics now wait and try again when the lyrics service is busy	Las letras ahora e
 Speakers on Wi-Fi, such as the Sonos One SL, now show as Wireless	Los altavoces con Wi-Fi, como el Sonos One SL, ahora aparecen como «Inalámbrico»
 Experimental: adds Alarms to the sidebar, to see and set the speakers' alarms.	Experimental: Añade Alarmas a la barra lateral, para ver y programar las alarmas de los altavoces.
 Adds Scenes to the sidebar and shortcuts to Home, for one-click set-ups of rooms, volumes and music.	Añade Escenas a la barra lateral y accesos directos a Inicio, para configurar salas, volúmenes y música con un clic.
-Allow installing updates	Permitir instalar actualizaciones
+Allow firmware updates	Permitir actualizaciones de firmware
 Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes.	Comprobar siempre es posible. Instalar aún no se ha probado en altavoces reales: los altavoces se reinician y la música se detiene unos minutos.
 Pages you use	Páginas que usas
 Show Alarms	Mostrar Alarmas

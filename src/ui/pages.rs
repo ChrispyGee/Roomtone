@@ -2820,6 +2820,7 @@ impl App {
 
     /// The rooms of each system, one row per room (tap to open it).
     fn rooms_lists(&mut self, ui: &mut Ui, s: &AppState) {
+        self.ask_once("layout", std::time::Duration::from_secs(15), Cmd::LoadLayout);
         for (i, h) in s.households.iter().enumerate() {
             ui.horizontal(|ui| {
                 let label = &s.system_labels()[i];
@@ -2865,6 +2866,19 @@ impl App {
                     }
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         self.view = View::Room(r.uuid.clone());
+                    }
+                    // What is bonded to a soundbar (an amp as the rears, a sub) is part of its room.
+                    {
+                        if let Some(set) = crate::ui::layout::layout_of(s, h, i).and_then(|l| l.set_for(&r.uuid)) {
+                            for sat in &set.satellites {
+                                let line = format!("{} · {}", crate::ui::layout::role_text(sat.role), crate::ui::layout::sat_label(sat));
+                                ui.horizontal(|ui| {
+                                    ui.add_space(44.0);
+                                    ui.label(RichText::new(line).size(12.5).color(TEXT_DIM()));
+                                });
+                            }
+                            ui.add_space(6.0);
+                        }
                     }
                 }
             });
@@ -3153,7 +3167,7 @@ impl App {
         if s.households.is_empty() {
             return;
         }
-        experimental_title(ui, t!("Software updates"));
+        experimental_title(ui, t!("Firmware updates"));
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             for (i, h) in s.households.iter().enumerate() {
@@ -3792,7 +3806,7 @@ impl App {
                 ui.separator();
             }
             first = false;
-            feature_row(ui, t!("Allow installing updates"), t!("Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes."), &mut on);
+            feature_row(ui, t!("Allow firmware updates"), t!("Checking is always possible. Installing has not been tried on real speakers yet: speakers restart and music stops for a few minutes."), &mut on);
             if on != s.config.allow_update_install {
                 self.send(Cmd::SetFeature(Feature::UpdateInstall, on));
             }
@@ -3980,11 +3994,11 @@ impl App {
                 ui.set_min_height(40.0);
                 ui.vertical(|ui| {
                     ui.set_max_width((ui.available_width() - 64.0).max(120.0));
-                    ui.label(RichText::new(t!("Turn a room back down if it goes over")).color(TEXT()));
+                    ui.label(RichText::new(t!("Reduce volume if room exceeds limit")).color(TEXT()));
                     ui.label(RichText::new(t!("If another app or a speaker's buttons turn a room above its limit, Roomtone turns it back down. Only while Roomtone is open.")).size(12.0).color(TEXT_DIM()));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    toggle(ui, &mut keep, t!("Turn a room back down if it goes over"));
+                    toggle(ui, &mut keep, t!("Reduce volume if room exceeds limit"));
                 });
             });
             l.keep_down = keep;
@@ -4158,7 +4172,7 @@ impl App {
 
     /// Instant updates from the speakers (UPnP events) instead of asking again and again.
     fn events_card(&mut self, ui: &mut Ui, s: &AppState) {
-        section_title(ui, t!("Speaker updates"));
+        section_title(ui, t!("Live changes"));
         let mut on = s.config.speaker_events;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -4407,7 +4421,7 @@ impl App {
                         row(ui, t!("Room names and sound"), t!("Rename rooms and change bass, treble and other sound settings."), &mut m.allow_names);
                         row(
                             ui,
-                            t!("Speaker updates"),
+                            t!("Firmware updates"),
                             t!("Install new speaker software. Speakers restart and music stops for a few minutes. You can always do this in the app."),
                             &mut m.allow_updates,
                         );
