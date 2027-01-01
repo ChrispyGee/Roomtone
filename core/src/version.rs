@@ -10,13 +10,14 @@ use std::time::Duration;
 /// The version number alone (`0.9.7`): what the update check compares.
 pub const NUMBER: &str = env!("CARGO_PKG_VERSION");
 
-/// The build identifier of a test build (a commit, plus `.dirty` for uncommitted changes), or
+/// The build identifier of a test build (its date and time in UTC, the commit, and `.dirty` for
+/// uncommitted changes: `2027-01-01.1345.abc1234`), or
 /// `None` for a release build.
 pub fn build_id() -> Option<&'static str> {
     Some(env!("ROOMTONE_BUILD_ID")).filter(|id| !id.is_empty())
 }
 
-/// What to show a person: `0.9.7` for a release, `0.9.7+abc1234` for a test build.
+/// What to show a person: `0.9.7` for a release, `0.9.7+2027-01-01.1345.abc1234` for a test build.
 pub fn full() -> String {
     match build_id() {
         Some(id) => format!("{NUMBER}+{id}"),
