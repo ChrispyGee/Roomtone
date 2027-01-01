@@ -6026,19 +6026,37 @@ mod unit {
 
     #[test]
     fn an_update_is_followed_until_every_room_reports_it() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
         let b = demo_backend();
         let (hid, n) = {
             let s = b.lock();
             (s.households[0].id.clone(), s.households[0].rooms.len())
         };
         let seen = std::sync::Mutex::new(vec![]);
+        // The tracker is held back until this test has looked at each stage, so a slow or busy
+        // machine can't skip past a short-lived stage before it is seen. The waits are bounded, so
+        // a stage that never shows up fails the assertions below instead of hanging.
+        let saw_start = AtomicBool::new(false);
+        let saw_restart = AtomicBool::new(false);
+        let wait = |flag: &AtomicBool| {
+            let until = std::time::Instant::now() + Duration::from_secs(5);
+            while !flag.load(SeqCst) && std::time::Instant::now() < until {
+                thread::sleep(Duration::from_millis(2));
+            }
+        };
         // Round 0: nobody is done. Round 1: the first room restarts. Round 2: everyone is on the new build.
         let probe = |round: usize, i: usize, _ip: &str| -> Option<String> {
             match round {
                 0 => Some("old".into()),
-                1 if i == 0 => None,
+                1 if i == 0 => {
+                    wait(&saw_start);
+                    None
+                }
                 1 => Some("old".into()),
-                _ => Some("new".into()),
+                _ => {
+                    wait(&saw_restart);
+                    Some("new".into())
+                }
             }
         };
         let end = std::thread::scope(|scope| {
@@ -6049,14 +6067,22 @@ mod unit {
                     &hid,
                     "new",
                     &probe,
-                    Timing { every: Duration::from_millis(60), give_up: Duration::from_secs(10), stall_after: Duration::from_secs(3600) },
+                    Timing { every: Duration::from_millis(20), give_up: Duration::from_secs(30), stall_after: Duration::from_secs(3600) },
                 )
             });
-            for _ in 0..30 {
+            while !h.is_finished() {
                 if let Some(UpdateState::Progress(p)) = b.lock().updates.get(&hid).cloned() {
+                    match (p.done, p.restarting, p.total) {
+                        (0, 0, t) if t == n => saw_start.store(true, SeqCst),
+                        (0, 1, t) if t == n => {
+                            saw_start.store(true, SeqCst);
+                            saw_restart.store(true, SeqCst);
+                        }
+                        _ => {}
+                    }
                     seen.lock().unwrap().push((p.done, p.restarting, p.total));
                 }
-                thread::sleep(Duration::from_millis(10));
+                thread::sleep(Duration::from_millis(2));
             }
             h.join().unwrap()
         });
