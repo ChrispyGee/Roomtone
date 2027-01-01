@@ -6,6 +6,8 @@ All notable changes to Roomtone. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- **Documentation and website: play on this computer, through Bluetooth, or on Cast devices.** The README, the website and the settings guide now say that *This computer* and *Cast devices* (both experimental, off by default) are places to play, and that a Bluetooth speaker or headphones work through *This computer* when they are the computer's sound output. Roomtone itself doesn't find or pair Bluetooth devices.
+- **The website no longer says Roomtone was tried only on Connect:Amps and S2 speakers.** It now says it has been tested a lot, by us and by other people, but not in every possible set-up.
 - **The assistant switch for installing speaker software is now called Firmware updates** (it was "Speaker updates"), so it can't be mistaken for the Live changes switch. The Software updates card in Settings › Speakers is now Firmware updates as well. The Features switch *Allow installing updates* is now *Allow firmware updates*.
 - **The volume-limit switch now reads "Reduce volume if room exceeds limit"** (it was "Turn a room back down if it goes over"). It does the same thing.
 - **Speaker updates is now called Live changes** (Settings › Speakers). It is the switch for instant changes from the speakers, and the old name sounded like speaker software updates. The firmware card (formerly Software updates) is now Firmware updates too.
